@@ -116,8 +116,9 @@ internal sealed class FakeStream
                 continue;
             }
 
+            // The image is stored, so its key was checked when it was written.
             var image = newImage ?? oldImage!;
-            var keys = KeySchema.ToItem(KeySchema.KeyOf(image));
+            var keys = KeySchema.ToItem(new ItemKey(image[KeySchema.PartitionKeyName], KeySchema.SortKeyName is { } sortKeyName ? image[sortKeyName] : (AttributeValue?)null));
             var name = oldImage is null ? OperationType.Insert : newImage is null ? OperationType.Remove : OperationType.Modify;
             var newShown = ViewType is StreamViewType.NewImage or StreamViewType.NewAndOldImages ? newImage : null;
             var oldShown = ViewType is StreamViewType.OldImage or StreamViewType.NewAndOldImages ? oldImage : null;
@@ -179,13 +180,31 @@ internal sealed class FakeStream
     // The open shards share the partition keys by a hash of the key's DynamoDB JSON, which is the same on every run.
     private FakeShard ShardOf(Item keys)
     {
-        var open = _shards.FindAll(static shard => shard.IsOpen);
-        var hash = 2166136261u;
-        foreach (var c in keys[KeySchema.PartitionKeyName].ToString())
+        var open = 0;
+        foreach (var shard in _shards)
         {
-            hash = (hash ^ c) * 16777619u;
+            open += shard.IsOpen ? 1 : 0;
         }
 
-        return open[(int)(hash % (uint)open.Count)];
+        var hash = 2166136261u;
+        if (open > 1)
+        {
+            foreach (var c in keys[KeySchema.PartitionKeyName].ToString())
+            {
+                hash = (hash ^ c) * 16777619u;
+            }
+        }
+
+        var wanted = (int)(hash % (uint)open);
+        FakeShard? chosen = null;
+        foreach (var shard in _shards)
+        {
+            if (shard.IsOpen && wanted-- == 0)
+            {
+                chosen = shard;
+            }
+        }
+
+        return chosen!;
     }
 }
