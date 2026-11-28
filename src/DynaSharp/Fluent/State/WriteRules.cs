@@ -210,13 +210,13 @@ internal static class WriteRules
             return;
         }
 
+        // Written first: a converter that throws leaves no change of a key input behind for a caller that catches and goes on.
+        state.Expressions.Set<TValue, TConverter>(path, value);
         if (state.Table.Writes?.IsKeyInput(path) == true)
         {
             var inputs = state.KeyInputs;
             inputs.Add(path, KeyInputChange.Set, inputs.Values.Of(value));
         }
-
-        state.Expressions.Set<TValue, TConverter>(path, value);
     }
 
     /// <summary>Sets an attribute by its handle if there is a value, and otherwise adds nothing. A value its converter counts as null is none.</summary>
