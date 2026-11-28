@@ -8,6 +8,15 @@ namespace DynaSharp.Generators;
 /// <param name="spot">Where to report problems.</param>
 internal sealed class PropertyFacts(IPropertySymbol symbol, bool isSettable, Spot spot)
 {
+    // The order of the slots of _attributes.
+    private static readonly string[] Kinds =
+    [
+        WellKnownNames.PartitionKeyAttribute, WellKnownNames.SortKeyAttribute, WellKnownNames.AttributeAttribute, WellKnownNames.KeyOnlyAttribute, WellKnownNames.VersionAttribute,
+        WellKnownNames.TimeToLiveAttribute, WellKnownNames.OmitEmptyAttribute, WellKnownNames.ConverterAttribute, WellKnownNames.ComputedFromAttribute, WellKnownNames.IgnoreAttribute,
+    ];
+
+    private readonly AttributeData?[] _attributes = Collect(symbol);
+
     public IPropertySymbol Symbol { get; } = symbol;
 
     public string Name => Symbol.Name;
@@ -16,28 +25,28 @@ internal sealed class PropertyFacts(IPropertySymbol symbol, bool isSettable, Spo
 
     public Spot Spot { get; } = spot;
 
-    public AttributeData? PartitionKey { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.PartitionKeyAttribute);
+    public AttributeData? PartitionKey => _attributes[0];
 
-    public AttributeData? SortKey { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.SortKeyAttribute);
+    public AttributeData? SortKey => _attributes[1];
 
-    public AttributeData? AttributeAttribute { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.AttributeAttribute);
+    public AttributeData? AttributeAttribute => _attributes[2];
 
-    public AttributeData? KeyOnly { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.KeyOnlyAttribute);
+    public AttributeData? KeyOnly => _attributes[3];
 
-    public AttributeData? Version { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.VersionAttribute);
+    public AttributeData? Version => _attributes[4];
 
-    public AttributeData? TimeToLive { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.TimeToLiveAttribute);
+    public AttributeData? TimeToLive => _attributes[5];
 
     /// <summary>Gets a value indicating whether the property is a version that takes an item without one for version 0.</summary>
     public bool AllowsMissingVersion => Version is { } attribute && AttributeReader.Number(attribute, WellKnownNames.VersionMissingArgument) == WellKnownNames.VersionMissingAllow;
 
-    public AttributeData? OmitEmpty { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.OmitEmptyAttribute);
+    public AttributeData? OmitEmpty => _attributes[6];
 
-    public AttributeData? Converter { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.ConverterAttribute);
+    public AttributeData? Converter => _attributes[7];
 
-    public AttributeData? ComputedFrom { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.ComputedFromAttribute);
+    public AttributeData? ComputedFrom => _attributes[8];
 
-    public bool IsIgnored { get; } = AttributeReader.FindOnProperty(symbol, WellKnownNames.IgnoreAttribute) is not null;
+    public bool IsIgnored => _attributes[9] is not null;
 
     /// <summary>Gets or sets the constructor parameter that supplies the value, or null.</summary>
     public IParameterSymbol? Parameter { get; set; }
@@ -77,4 +86,26 @@ internal sealed class PropertyFacts(IPropertySymbol symbol, bool isSettable, Spo
 
     /// <summary>Gets a value indicating whether the property has an attribute of its own in the item.</summary>
     public bool IsStored => !IsIgnored && KeyOnly is null && (!IsComputed || AttributeAttribute is not null || PartitionKey is not null || SortKey is not null);
+
+    // What AttributeReader.FindOnProperty finds for each kind, in one pass over the attributes: the nearest property of the chain that has one of a kind, and on it the first.
+    private static AttributeData?[] Collect(IPropertySymbol property)
+    {
+        var found = new AttributeData?[Kinds.Length];
+        for (var current = property; current is not null; current = current.OverriddenProperty)
+        {
+            foreach (var attribute in current.GetAttributes())
+            {
+                for (var kind = 0; kind < Kinds.Length; kind++)
+                {
+                    if (found[kind] is null && AttributeReader.IsNamed(attribute.AttributeClass, Kinds[kind]))
+                    {
+                        found[kind] = attribute;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return found;
+    }
 }

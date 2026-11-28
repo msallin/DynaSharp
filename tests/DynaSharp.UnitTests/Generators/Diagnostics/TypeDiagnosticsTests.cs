@@ -1196,6 +1196,20 @@ public sealed class TypeDiagnosticsTests
     }
 
     [Test]
+    public async Task Build_NameThatAGeneratedClassTakesOverInAnotherPart_ReportsDyna043InThatFile()
+    {
+        // Arrange (the other part is in a tree of its own, which the attributed part does not bind)
+        const string Source = "public enum Keys { None, Enter }\n" + Entity + "}";
+        const string Other = "namespace Shop;\npublic partial class E { public [|Keys|] Key { get; set; } }\n";
+
+        // Act
+        var report = Analysis.ReportWithFile(Source, Other);
+
+        // Assert
+        await Assert.That(report).IsEqualTo(Analysis.OnSpans(Analysis.Strip(Other).Spans, [TakenOver("Keys", "global::Shop.Keys", "E")]));
+    }
+
+    [Test]
     [Arguments("public static class Names { public const string TableName = \"orders\"; }", "[DynamoDbEntity(Table = \"carts\"), Discriminator(\"E\"), PartitionKey(\"E\")] public partial class E { public static string Other => [|TableName|]; }", "global::Shop.Names.TableName")]
     [Arguments("public static class Names { public static string TableName { get; } = \"orders\"; }", "[DynamoDbEntity(Table = \"orders\"), Discriminator(\"E\"), PartitionKey(\"E\")] public partial class E { public static int Length => [|TableName|].Length; }", "global::Shop.Names.TableName")]
     [Arguments("public enum TableName { A }", "[DynamoDbEntity(Table = \"orders\"), Discriminator(\"E\"), PartitionKey(\"E\")] public partial class E { public [|TableName|] X { get; set; } }", "global::Shop.TableName")]

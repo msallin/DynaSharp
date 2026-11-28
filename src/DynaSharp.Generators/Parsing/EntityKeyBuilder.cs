@@ -25,7 +25,7 @@ internal sealed class EntityKeyBuilder(
     private const string DateTimeOffsetType = "global::System.DateTimeOffset";
 
     // The converters of the library that write what the converter they wrap writes.
-    private static readonly HashSet<string> PassingWrappers =
+    private static readonly string[] PassingWrappers =
     [
         "DynaSharp.Serialization.EmptyStringAsMissingConverter<T, TConverter>",
         "DynaSharp.Serialization.OmitEmptyConverter<TConverter>",
@@ -161,7 +161,7 @@ internal sealed class EntityKeyBuilder(
     private static string? WritingConverterOf(PropertyFacts property, ITypeSymbol inner, ProjectDefaults defaults)
     {
         var converter = ConverterResolver.OwnConverterOf(property, inner) ?? (property.IsStored ? null : defaults.ConverterOf(inner));
-        while (converter is INamedTypeSymbol named && PassingWrappers.Contains(named.OriginalDefinition.ToDisplayString()))
+        while (converter is INamedTypeSymbol named && PassingWrappers.Any(name => AttributeReader.IsNamed(named.OriginalDefinition, name)))
         {
             converter = named.TypeArguments[named.TypeArguments.Length - 1];
         }
