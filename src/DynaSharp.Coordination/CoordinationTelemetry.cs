@@ -5,8 +5,8 @@ namespace DynaSharp.Coordination;
 
 /// <summary>
 /// Spans and metrics of the locks, under the activity source and the meter named <c>DynaSharp</c> that the client reports to, so that one subscription
-/// covers both. A span of a lock is the parent of the spans of the requests it sends. A span allocates its tags even without a listener, which costs an
-/// array per operation on a lock, and a measurement costs the check inside the counter. The name of a lock is on spans and logs, not on metrics, so that
+/// covers both. A span of a lock is the parent of the spans of the requests it sends. Without a listener a lock starts no span and builds none of its
+/// tags, and a measurement costs the check inside the counter. The name of a lock is on spans and logs, not on metrics, so that
 /// it adds no dimension to a metric.
 /// </summary>
 internal static class CoordinationTelemetry
@@ -38,7 +38,8 @@ internal static class CoordinationTelemetry
     /// <summary>The <c>error.type</c> of a <see cref="TimeoutException"/>, the one the client reports.</summary>
     public const string TimeoutErrorType = "timeout";
 
-    private static readonly ActivitySource ActivitySource = new(Source);
+    /// <summary>The source of the spans of the locks, which a <see cref="LockTable"/> uses unless a test gives it another.</summary>
+    public static readonly ActivitySource ActivitySource = new(Source);
 
     private static readonly Meter Meter = new(Source);
 
@@ -68,13 +69,16 @@ internal static class CoordinationTelemetry
         description: "Number of times a lease released in this process woke an acquire of the same LockTable that waited for the lock, before its next poll.");
 
     /// <summary>Starts the span of an operation on a lock.</summary>
+    /// <param name="source">The source of the span.</param>
     /// <param name="name">The name of the span.</param>
     /// <param name="table">The table of the lock.</param>
     /// <param name="lockName">The name of the lock.</param>
     /// <param name="link">The span this one links to, such as the acquire of a lease, or none.</param>
     /// <returns>The span, or <see langword="null"/> without a listener. Its parent is the current span, if there is one.</returns>
-    public static Activity? Start(string name, string table, string lockName, ActivityContext link = default) =>
-        ActivitySource.StartActivity(name, ActivityKind.Internal, default(ActivityContext), [new(DbSystemName, DbSystemNameValue), new(DbCollectionName, table), new(LockName, lockName)], LinksTo(link));
+    public static Activity? Start(ActivitySource source, string name, string table, string lockName, ActivityContext link = default) =>
+        source.HasListeners()
+            ? source.StartActivity(name, ActivityKind.Internal, default(ActivityContext), [new(DbSystemName, DbSystemNameValue), new(DbCollectionName, table), new(LockName, lockName)], LinksTo(link))
+            : null;
 
     /// <summary>Gets the context of a span, to link to it later.</summary>
     /// <param name="activity">The span, or <see langword="null"/>.</param>

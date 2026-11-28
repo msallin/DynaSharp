@@ -35,6 +35,24 @@ public sealed class CoordinationTelemetryTests
     }
 
     [Test]
+    public async Task AcquireRenewRelease_SourceWithoutListener_HoldAndReleaseTheLock()
+    {
+        // Arrange (the test host listens to every source it can see, so only a disposed one has no listener)
+        var source = new ActivitySource("DynaSharp.Test." + Guid.NewGuid().ToString("N"));
+        source.Dispose();
+        using var bench = new LockHarness(activitySource: source);
+
+        // Act
+        var lease = await bench.Locks.TryAcquireAsync("job", TimeSpan.FromSeconds(30));
+        var renewed = lease is not null && await lease.RenewAsync();
+        await lease!.DisposeAsync();
+        await using var again = await bench.Locks.TryAcquireAsync("job", TimeSpan.FromSeconds(30));
+
+        // Assert
+        await Assert.That((renewed, again is not null)).IsEqualTo((true, true));
+    }
+
+    [Test]
     public async Task Fail_NoSpan_DoesNothing()
     {
         // Arrange
