@@ -24,7 +24,7 @@ internal sealed class ItemShape
     // Up to this many names, comparing each with the ones before is cheaper than a hash set.
     private const int DuplicateScanLimit = 32;
 
-    // What a name costs a table that retains the shape, besides its characters: string header, array slot and index entry.
+    // What a name costs a table that retains the shape, besides its characters: string header, array slot, prefix hash and index entry.
     private const int NameOverheadBytes = 64;
 
     // Of a shared shape: at i the sum of the hashes of the first i names, so a reader that matched a prefix of the names knows its hash.
