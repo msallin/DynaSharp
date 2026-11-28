@@ -104,6 +104,8 @@ public sealed class ContinuationTokenTests
     [Arguments("""{"pk":{"B":"not base64!"}}""")]
     [Arguments("""{"pk":{"SS":[]}}""")]
     [Arguments("""{"pk":{"S":"a"},"pk":{"S":"b"}}""")]
+    [Arguments("""{"pk":{"S":"a"},"pk":{"S":"b"}}""")]
+    [Arguments("""{"m":{"M":{"k":{"S":"a"},"k":{"S":"b"}}}}""")]
     [Arguments("""{"pk":{"S":"a"}} """ + """{"pk":{"S":"b"}}""")]
     [Arguments("""{"pk":{"S":"a"}},"TableName":"Other","x":{"S":"b"}""")]
     [Arguments("""{"pk":{"S":"a"}}},"TableName":"Other"}""")]
@@ -118,6 +120,49 @@ public sealed class ContinuationTokenTests
 
         // Assert
         await Assert.That(failure.Message).StartsWith("This is not a continuation token");
+    }
+
+    // Keys of every kind: plain ones, and what the walk over plain keys leaves to the full read (binary values, escapes, a map of many names).
+    [Test]
+    [Arguments("""{"pk":{"S":"a"},"n":{"N":"1"},"b":{"BOOL":false},"x":{"NULL":true}}""")]
+    [Arguments("""{"m":{"M":{}},"l":{"L":[{"S":"a"},{"M":{"k":{"S":"b"}}}]},"ss":{"SS":["a"]},"ns":{"NS":["1","2"]}}""")]
+    [Arguments("""{"pk":{"B":"YQ=="}}""")]
+    [Arguments("""{"bs":{"BS":["YQ=="]}}""")]
+    [Arguments("""{"l":{"L":[{"B":"YQ=="}]}}""")]
+    [Arguments("""{"pk":{"S":"a"}}""")]
+    [Arguments("""{"pk":{"S":"a"}}""")]
+    [Arguments("""{"ss":{"SS":["a"]}}""")]
+    [Arguments("""{"a":{"S":"1"},"b":{"S":"2"},"c":{"S":"3"},"d":{"S":"4"},"e":{"S":"5"},"f":{"S":"6"},"g":{"S":"7"},"h":{"S":"8"},"i":{"S":"9"}}""")]
+    public async Task Parse_Key_IsAToken(string json)
+    {
+        // Arrange
+        var text = Versioned(Encoding.UTF8.GetBytes(json));
+
+        // Act
+        var parsed = ContinuationToken.TryParse(text, out var token);
+
+        // Assert
+        await Assert.That((parsed, token.ToString())).IsEqualTo((true, text));
+    }
+
+    [Test]
+    public async Task Parse_PlainKey_AllocatesNothing()
+    {
+        // Arrange
+        var text = Versioned("""{"pk":{"S":"customer#1"},"sk":{"S":"order#2"},"gsi1pk":{"N":"3"}}"""u8);
+        ContinuationToken.Parse(text);
+
+        // Act
+        var allocated = long.MaxValue;
+        for (var i = 0; i < 16; i++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            ContinuationToken.Parse(text);
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        // Assert
+        await Assert.That(allocated).IsEqualTo(0L);
     }
 
     // JSON that is well-formed for a tokenizer and falls apart when its text is read.

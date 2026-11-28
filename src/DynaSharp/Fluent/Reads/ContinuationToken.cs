@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using DynaSharp.Fluent;
 using DynaSharp.Serialization;
 
@@ -222,38 +223,10 @@ public readonly record struct ContinuationToken
     /// <exception cref="FormatException">The token does not fit what the client says about signatures, or its signature does not hold for this read.</exception>
     internal void ThrowIfNotFor(CommandState state, FanOutPlan? plan)
     {
-        if (_text is null)
+        if (_text is not null && SignerFor(state) is { } signer)
         {
-            return;
-        }
-
-        var signer = state.Table.Core.Options.TokenSigner;
-        if (_form != TokenForm.Signed)
-        {
-            if (signer is not null && _form == TokenForm.PlainText)
-            {
-                throw new FormatException("This continuation token is not signed, and this client signs its tokens: it came from a client without TokenSigner, or it was made by hand. Start the read again.");
-            }
-
-            return;
-        }
-
-        if (signer is null)
-        {
-            throw new FormatException("This continuation token is signed, and this client has no TokenSigner to check it with: it came from a client that signs, or from another service. Start the read again.");
-        }
-
-        using var buffer = new PooledByteBuffer();
-        var decoded = buffer.GetSpan(Base64Url.GetMaxDecodedLength(_text.Length));
-        Base64Url.DecodeFromChars(_text, decoded, out _, out var written);
-        var tokenLength = written - ContinuationTokenSigner.SignatureLength;
-        Span<byte> signature = stackalloc byte[ContinuationTokenSigner.SignatureLength];
-        decoded[tokenLength..written].CopyTo(signature);
-        buffer.Advance(tokenLength);
-        WriteBinding(buffer, tokenLength - 1, state, plan);
-        if (!signer.Verify(buffer.WrittenSpan, signature))
-        {
-            throw new FormatException(SignatureFailed);
+            using var buffer = new PooledByteBuffer();
+            DecodeSigned(buffer, signer, state, plan);
         }
     }
 
@@ -269,6 +242,68 @@ public readonly record struct ContinuationToken
             decoded[1..end].CopyTo(decoded);
             destination.Advance(end - 1);
         }
+    }
+
+    /// <summary>Checks the token as <see cref="ThrowIfNotFor"/> does and writes the raw JSON of its key to a buffer, decoding the text once. The default value writes nothing.</summary>
+    /// <param name="destination">The buffer.</param>
+    /// <param name="state">The read.</param>
+    /// <param name="plan">The plan of a fan-out, or <see langword="null"/>.</param>
+    /// <exception cref="FormatException">The token does not fit what the client says about signatures, or its signature does not hold for this read.</exception>
+    internal void CopyKeyTo(PooledByteBuffer destination, CommandState state, FanOutPlan? plan)
+    {
+        if (_text is null)
+        {
+            return;
+        }
+
+        if (SignerFor(state) is not { } signer)
+        {
+            CopyKeyTo(destination);
+            return;
+        }
+
+        var start = destination.WrittenCount;
+        var tokenLength = DecodeSigned(destination, signer, state, plan);
+
+        // Off goes the version: the bytes stay in the array behind a truncation, and they fit where they are, so the span is the same memory.
+        destination.Truncate(start);
+        var token = destination.GetSpan(tokenLength);
+        token[1..tokenLength].CopyTo(token);
+        destination.Advance(tokenLength - 1);
+    }
+
+    // The signer that checks the signature, or null for a token that needs none: one this process made, or a plain one on a client that does not sign.
+    private ContinuationTokenSigner? SignerFor(CommandState state)
+    {
+        var signer = state.Table.Core.Options.TokenSigner;
+        if (_form != TokenForm.Signed)
+        {
+            if (signer is not null && _form == TokenForm.PlainText)
+            {
+                throw new FormatException("This continuation token is not signed, and this client signs its tokens: it came from a client without TokenSigner, or it was made by hand. Start the read again.");
+            }
+
+            return null;
+        }
+
+        return signer ?? throw new FormatException("This continuation token is signed, and this client has no TokenSigner to check it with: it came from a client that signs, or from another service. Start the read again.");
+    }
+
+    // Decodes a signed token behind what the buffer holds and checks the signature over it and the binding of the read. The buffer then holds the version and the key behind
+    // what it held, and this returns their length.
+    private int DecodeSigned(PooledByteBuffer buffer, ContinuationTokenSigner signer, CommandState state, FanOutPlan? plan)
+    {
+        var start = buffer.WrittenCount;
+        var decoded = buffer.GetSpan(Base64Url.GetMaxDecodedLength(_text!.Length));
+        Base64Url.DecodeFromChars(_text, decoded, out _, out var written);
+        var tokenLength = written - ContinuationTokenSigner.SignatureLength;
+        Span<byte> signature = stackalloc byte[ContinuationTokenSigner.SignatureLength];
+        decoded[tokenLength..written].CopyTo(signature);
+        buffer.Advance(tokenLength);
+        WriteBinding(buffer, tokenLength - 1, state, plan);
+        var valid = signer.Verify(buffer.WrittenSpan[start..], signature);
+        buffer.Truncate(start + tokenLength);
+        return valid ? tokenLength : throw new FormatException(SignatureFailed);
     }
 
     // What a signature holds besides the token: the length of the key, so that no bytes of the key can pass for the binding, and what makes a token one of its read. Each part
@@ -302,37 +337,140 @@ public readonly record struct ContinuationToken
     private static TokenText Inspect(string text, out TokenForm form)
     {
         form = TokenForm.PlainText;
-        using var buffer = new PooledByteBuffer();
-        if (Base64Url.DecodeFromChars(text, buffer.GetSpan(Base64Url.GetMaxDecodedLength(text.Length)), out _, out var written) != OperationStatus.Done || written == 0)
+        var buffer = ArrayPool<byte>.Shared.Rent(Base64Url.GetMaxDecodedLength(text.Length));
+        try
         {
-            return TokenText.NotAToken;
-        }
-
-        buffer.Advance(written);
-        var bytes = buffer.WrittenSpan;
-        if (bytes[0] == SignedFormatVersion)
-        {
-            form = TokenForm.Signed;
-            if (written <= 1 + ContinuationTokenSigner.SignatureLength)
+            if (Base64Url.DecodeFromChars(text, buffer, out _, out var written) != OperationStatus.Done || written == 0)
             {
                 return TokenText.NotAToken;
             }
 
-            bytes = bytes[..^ContinuationTokenSigner.SignatureLength];
-        }
-        else if (bytes[0] != FormatVersion)
-        {
-            return TokenText.OtherVersion;
-        }
+            var bytes = buffer.AsSpan(0, written);
+            if (bytes[0] == SignedFormatVersion)
+            {
+                form = TokenForm.Signed;
+                if (written <= 1 + ContinuationTokenSigner.SignatureLength)
+                {
+                    return TokenText.NotAToken;
+                }
 
+                bytes = bytes[..^ContinuationTokenSigner.SignatureLength];
+            }
+            else if (bytes[0] != FormatVersion)
+            {
+                return TokenText.OtherVersion;
+            }
+
+            return IsPlainKey(bytes[1..]) || IsKey(bytes[1..]) ? TokenText.Valid : TokenText.NotAToken;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static bool IsKey(ReadOnlySpan<byte> json)
+    {
         try
         {
-            var reader = new DynamoDbReader(bytes[1..]);
-            return AttributeValueConverter.ReadItem(ref reader).Count > 0 && !reader.Json.Read() ? TokenText.Valid : TokenText.NotAToken;
+            var reader = new DynamoDbReader(json);
+            return AttributeValueConverter.ReadItem(ref reader).Count > 0 && !reader.Json.Read();
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            return TokenText.NotAToken;
+            return false;
         }
     }
+
+    // Nearly every token is a key of a few attributes in plain UTF-8, which one walk over the JSON settles without building an item. The walk takes only what IsKey takes
+    // as well: what it is unsure of, from an escape to a binary value that only decoding checks, and every token that is none, goes on to IsKey, which decides.
+    private static bool IsPlainKey(ReadOnlySpan<byte> json)
+    {
+        try
+        {
+            var reader = new DynamoDbReader(json);
+            reader.ReadStartItem();
+            return IsPlainMap(ref reader, json, empty: false) && !reader.Json.Read();
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsPlainMap(ref DynamoDbReader reader, ReadOnlySpan<byte> json, bool empty)
+    {
+        // A name without escapes is its bytes, so two names are the same if their bytes are. A map of more names goes on to IsKey.
+        Span<Range> names = stackalloc Range[8];
+        var count = 0;
+        while (reader.TryReadAttributeName())
+        {
+            var name = reader.Json.ValueSpan;
+            if (count == names.Length || !IsPlainText(ref reader.Json))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                if (json[names[i]].SequenceEqual(name))
+                {
+                    return false;
+                }
+            }
+
+            var start = (int)reader.Json.TokenStartIndex + 1;
+            names[count++] = new Range(start, start + name.Length);
+            if (!IsPlainValue(ref reader, json, reader.ReadStartAttribute()))
+            {
+                return false;
+            }
+
+            reader.ReadEndAttribute();
+        }
+
+        return empty || count > 0;
+    }
+
+    private static bool IsPlainValue(ref DynamoDbReader reader, ReadOnlySpan<byte> json, AttributeType type)
+    {
+        switch (type)
+        {
+            case AttributeType.String or AttributeType.Number:
+                return IsPlainText(ref reader.Json);
+            case AttributeType.Boolean or AttributeType.Null:
+                return true;
+            case AttributeType.Map:
+                return IsPlainMap(ref reader, json, empty: true);
+            case AttributeType.List:
+                while (reader.TryReadStartAttribute(out var element))
+                {
+                    if (!IsPlainValue(ref reader, json, element))
+                    {
+                        return false;
+                    }
+
+                    reader.ReadEndAttribute();
+                }
+
+                return true;
+            case AttributeType.StringSet or AttributeType.NumberSet:
+                var elements = 0;
+                while (reader.TryReadSetElement())
+                {
+                    if (!IsPlainText(ref reader.Json))
+                    {
+                        return false;
+                    }
+
+                    elements++;
+                }
+
+                return elements > 0;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsPlainText(ref Utf8JsonReader json) => !json.ValueIsEscaped && Utf8.IsValid(json.ValueSpan);
 }

@@ -46,8 +46,7 @@ internal static class PagedRead<TOperation, T>
         var version = state.Version;
         try
         {
-            after.ThrowIfNotFor(state, plan: null);
-            after.CopyKeyTo(state.PageKey);
+            after.CopyKeyTo(state.PageKey, state, plan: null);
             var page = await SendAsync(state, cancellationToken).ConfigureAwait(false);
             return state.Read.Take == 0 ? ToPage(page, state) : await TakeAsync(page, state, cancellationToken).ConfigureAwait(false);
         }
