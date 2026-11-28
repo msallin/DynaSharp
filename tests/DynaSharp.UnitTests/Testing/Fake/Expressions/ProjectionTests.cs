@@ -42,7 +42,7 @@ public sealed class ProjectionTests
         var item = ExpressionFixture.Item(ItemJson);
 
         // Act
-        var projected = Projection.Apply(item, []);
+        var projected = new Projection([]).Apply(item);
 
         // Assert
         await Assert.That(projected.Count).IsEqualTo(0);
@@ -57,7 +57,7 @@ public sealed class ProjectionTests
         DocumentPath[] paths = [Path(first), Path(second)];
 
         // Act
-        var projected = Projection.Apply(ExpressionFixture.Item(ItemJson), paths);
+        var projected = new Projection(paths).Apply(ExpressionFixture.Item(ItemJson));
 
         // Assert
         await Assert.That(projected).IsEqualTo(ExpressionFixture.Item("""{"a":{"M":{"b":{"N":"1"},"c":{"N":"2"}}}}"""));

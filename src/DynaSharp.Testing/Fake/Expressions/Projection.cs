@@ -9,13 +9,13 @@ namespace DynaSharp.Testing.Fake;
 /// Result: {"a":{"M":{"b":{"N":"1"}}},"l":{"L":[{"S":"x"},{"S":"z"}]}}
 /// </code>
 /// </summary>
-internal static class Projection
+internal sealed class Projection
 {
-    /// <summary>Projects an item.</summary>
-    /// <param name="item">The item.</param>
+    private readonly Dictionary<string, Selection>? _names;
+
+    /// <summary>Initializes a new instance of the <see cref="Projection"/> class, the paths as a tree that every item is projected with.</summary>
     /// <param name="paths">The paths. One inside another takes the outer one whole.</param>
-    /// <returns>A new item.</returns>
-    public static Item Apply(IReadOnlyDictionary<string, AttributeValue> item, IReadOnlyList<DocumentPath> paths)
+    public Projection(IReadOnlyList<DocumentPath> paths)
     {
         var root = new Selection();
         foreach (var path in paths)
@@ -23,8 +23,13 @@ internal static class Projection
             root.Add(path.Segments);
         }
 
-        return root.Names is { } names ? ProjectMap(item, names) : [];
+        _names = root.Names;
     }
+
+    /// <summary>Projects an item.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>A new item.</returns>
+    public Item Apply(IReadOnlyDictionary<string, AttributeValue> item) => _names is { } names ? ProjectMap(item, names) : [];
 
     private static Item ProjectMap(IReadOnlyDictionary<string, AttributeValue> map, Dictionary<string, Selection> names)
     {
