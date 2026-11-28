@@ -126,6 +126,14 @@ public readonly ref struct DynamoDbWriter
     /// <param name="utf8Value">The string as UTF-8. Invalid UTF-8 sequences are replaced with U+FFFD.</param>
     public void WriteString(ReadOnlySpan<byte> utf8Value)
     {
+        if (DirectBuffer is { } direct && WireJson.IsPlain(utf8Value))
+        {
+            direct.Append("{\"S\":\""u8);
+            direct.Append(utf8Value);
+            direct.Append("\"}"u8);
+            return;
+        }
+
         Json.WriteStartObject();
         Json.WriteString(StringDescriptor, utf8Value);
         Json.WriteEndObject();

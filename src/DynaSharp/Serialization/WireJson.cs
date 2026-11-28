@@ -38,6 +38,11 @@ internal static class WireJson
     /// <returns><see langword="true"/> if the writer would not change the text.</returns>
     internal static bool IsPlain(ReadOnlySpan<char> text) => !text.ContainsAnyExcept(PlainCharacters);
 
+    /// <summary>Determines whether UTF-8 text goes into a JSON string as it is.</summary>
+    /// <param name="utf8Text">The text.</param>
+    /// <returns><see langword="true"/> if the writer would not change the text.</returns>
+    internal static bool IsPlain(ReadOnlySpan<byte> utf8Text) => !utf8Text.ContainsAnyExcept(PlainBytes);
+
     /// <summary>
     /// Rejects text that is not valid UTF-16. <see cref="Utf8JsonWriter"/> turns a lone surrogate into U+FFFD without a word, so the value that is stored would not be the value that was
     /// written; <see cref="JsonEncodedText"/>, which the text of a request goes through, rejects it, and values get the same answer here.
@@ -75,13 +80,13 @@ internal static class WireJson
     /// <param name="utf8Text">The text.</param>
     internal static void AppendEncoded(PooledByteBuffer output, ReadOnlySpan<byte> utf8Text)
     {
-        if (utf8Text.ContainsAnyExcept(PlainBytes))
+        if (IsPlain(utf8Text))
         {
-            output.Append(JsonEncodedText.Encode(utf8Text, WriterOptions.Encoder).EncodedUtf8Bytes);
+            output.Append(utf8Text);
         }
         else
         {
-            output.Append(utf8Text);
+            output.Append(JsonEncodedText.Encode(utf8Text, WriterOptions.Encoder).EncodedUtf8Bytes);
         }
     }
 

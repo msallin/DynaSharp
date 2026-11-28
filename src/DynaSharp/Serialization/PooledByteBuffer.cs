@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace DynaSharp.Serialization;
@@ -222,6 +223,7 @@ internal sealed class PooledByteBuffer : IBufferWriter<byte>, IDisposable
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or within <paramref name="maxLength"/> but larger than a buffer can be.</exception>
     /// <exception cref="EndOfStreamException">The stream ends before <paramref name="length"/> bytes.</exception>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<bool> ReadFromAsync(Stream stream, long? length, int maxLength, CancellationToken cancellationToken)
     {
         if (length is { } exact)
