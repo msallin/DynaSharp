@@ -252,6 +252,26 @@ public sealed class NameTableTests
         await Assert.That(NameTable.Hash(decoded)).IsEqualTo(NameTable.Hash(name));
     }
 
+    [Test]
+    [Arguments("pk")]
+    [Arguments("Gr" + Escape + "00f6" + Escape + "00df" + "e")]
+    [Arguments("a_name_longer_than_the_names_the_table_keeps_which_is_sixty_four_bytes")]
+    public async Task GetName_AnyName_HandsOutTheHashOfTheDecodedName(string rawName)
+    {
+        // Arrange
+        var table = new NameTable(32);
+        var json = Encoding.UTF8.GetBytes("{\"" + rawName + "\":1}");
+        var reader = new Utf8JsonReader(json);
+        reader.Read();
+        reader.Read();
+
+        // Act
+        var name = table.GetName(ref reader, out var hash);
+
+        // Assert
+        await Assert.That(hash).IsEqualTo(NameTable.Hash(name));
+    }
+
     // Reads each name as the property name of a JSON object, the way the table sees names in a response. The names are the raw JSON
     // text between the quotes, so escapes are written out.
     private static string[] GetNames(NameTable table, params string[] rawNames)

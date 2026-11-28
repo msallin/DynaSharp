@@ -32,12 +32,12 @@ internal sealed class ShapeTable(int slots)
     /// <param name="names">The names as read, possibly with a duplicate.</param>
     /// <param name="values">The values as read.</param>
     /// <param name="previous">The shape of the previous item of the page, tried first because it needs no shared state.</param>
+    /// <param name="hash">The sum of the <see cref="NameTable.Hash"/> of the names, which the reader added up as it read them.</param>
     /// <returns>The item.</returns>
     /// <exception cref="System.Text.Json.JsonException">A name occurs twice.</exception>
-    public Item CreateItem(ReadOnlySpan<string> names, ReadOnlySpan<AttributeValue> values, ItemShape previous)
+    public Item CreateItem(ReadOnlySpan<string> names, ReadOnlySpan<AttributeValue> values, ItemShape previous, int hash)
     {
         var ordered = new AttributeValue[names.Length];
-        var hash = ItemShape.HashNames(names);
         if (previous.NameHash == hash && previous.TryOrder(names, values, ordered))
         {
             return new Item(previous, ordered);
@@ -62,7 +62,7 @@ internal sealed class ShapeTable(int slots)
             }
         }
 
-        var shape = ItemShape.CreateShared(names, hash);
+        var shape = ItemShape.CreateShared(names);
         if (shape.RetainedBytes <= MaxRetainedBytes)
         {
             _shapes[target] = shape;

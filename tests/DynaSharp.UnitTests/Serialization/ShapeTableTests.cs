@@ -38,6 +38,21 @@ public sealed class ShapeTableTests
     }
 
     [Test]
+    public async Task CreateItem_PreviousItemSharesAPrefixOfTheNames_FindsTheKnownShape()
+    {
+        // Arrange (the names that follow the previous item are hashed from its shape, the rest as they are read)
+        var pools = TestPools.Create();
+        var previous = pools.Read("""{"a":{"N":"1"},"b":{"N":"2"},"c":{"N":"3"}}""");
+        var known = pools.Read("""{"a":{"N":"1"},"b":{"N":"2"},"d":{"N":"3"}}""");
+
+        // Act
+        var item = ReadWithPrevious(pools, """{"a":{"N":"4"},"b":{"N":"5"},"d":{"N":"6"}}""", previous.Shape);
+
+        // Assert
+        await Assert.That(ReferenceEquals(item.Shape, known.Shape)).IsTrue();
+    }
+
+    [Test]
     public async Task CreateItem_OtherNames_HasItsOwnShape()
     {
         // Arrange
@@ -381,12 +396,13 @@ public sealed class ShapeTableTests
             for (var j = i + 1; j < names.Length; j++)
             {
                 string[] pair = [names[i], names[j]];
-                if (seen.TryGetValue(ItemShape.HashNames(pair), out var other) && !other.Intersect(pair).Any())
+                var sum = unchecked((int)(NameTable.Hash(names[i]) + NameTable.Hash(names[j])));
+                if (seen.TryGetValue(sum, out var other) && !other.Intersect(pair).Any())
                 {
                     return (other, pair);
                 }
 
-                seen[ItemShape.HashNames(pair)] = pair;
+                seen[sum] = pair;
             }
         }
 

@@ -174,6 +174,9 @@ public readonly struct AttributeValueConverter : IDynamoDbConverter<AttributeVal
         try
         {
             var matched = 0;
+
+            // Of the names past the matched ones, which the shape table needs only when the item does not have the expected shape.
+            var hash = 0u;
             while (reader.TryReadAttributeName())
             {
                 string name;
@@ -183,7 +186,8 @@ public readonly struct AttributeValueConverter : IDynamoDbConverter<AttributeVal
                 }
                 else
                 {
-                    name = pools.Names.GetName(ref reader.Json);
+                    name = pools.Names.GetName(ref reader.Json, out var nameHash);
+                    hash += nameHash;
                 }
 
                 var value = Read(ref reader, reader.ReadStartAttribute(), pools);
@@ -194,7 +198,7 @@ public readonly struct AttributeValueConverter : IDynamoDbConverter<AttributeVal
 
             return matched == names.Count && matched == expectedNames.Length
                 ? new Item(expected, values.ToArray())
-                : pools.Shapes.CreateItem(names.WrittenSpan, values.WrittenSpan, expected);
+                : pools.Shapes.CreateItem(names.WrittenSpan, values.WrittenSpan, expected, (int)(expected.HashPrefix(matched) + hash));
         }
         finally
         {
