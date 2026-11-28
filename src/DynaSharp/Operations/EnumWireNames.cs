@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.Json;
+using DynaSharp.Serialization;
 
 namespace DynaSharp.Operations;
 
@@ -12,28 +14,33 @@ namespace DynaSharp.Operations;
 /// <remarks>
 /// The zero member is not in the table. It stands for "not set" (<c>Unspecified</c>), "not known" (<c>Unknown</c>) or the default of the
 /// service (<c>None</c>) and has no wire name, so writing it is an error for a required enum and means "omit" for an optional one, and
-/// a name that is not in the table reads as the zero member. A dictionary and not a <see langword="switch"/> on strings: a switch with many cases compiles to
-/// branches that tests cannot all reach.
+/// a name that is not in the table reads as the zero member. A dictionary and a loop and not a <see langword="switch"/> on strings: a switch with many cases
+/// compiles to branches that tests cannot all reach. The reader compares the UTF-8 of the response with each name, a handful at most, and creates no string.
 /// </remarks>
 internal sealed class EnumWireNames<TEnum>
     where TEnum : struct, Enum
 {
     private readonly string _typeName;
+    private readonly (TEnum Value, byte[] Utf8Name)[] _members;
     private readonly FrozenDictionary<string, TEnum> _valuesByName;
-    private readonly FrozenDictionary<TEnum, string> _namesByValue;
+    private readonly FrozenDictionary<TEnum, JsonEncodedText> _namesByValue;
 
     /// <summary>Initializes a new instance of the <see cref="EnumWireNames{TEnum}"/> class.</summary>
     /// <param name="typeName">The name of the enum, for the message about a value that has no name.</param>
     /// <param name="members">Every member that has a wire name, which is every member except the zero member.</param>
+    /// <exception cref="ArgumentException">Two members share a name, or a member is given twice.</exception>
     public EnumWireNames(string typeName, params (TEnum Value, string Name)[] members)
     {
         _typeName = typeName;
+        _members = new (TEnum, byte[])[members.Length];
         var valuesByName = new Dictionary<string, TEnum>(members.Length, StringComparer.Ordinal);
-        var namesByValue = new Dictionary<TEnum, string>(members.Length);
-        foreach (var (value, name) in members)
+        var namesByValue = new Dictionary<TEnum, JsonEncodedText>(members.Length);
+        for (var i = 0; i < members.Length; i++)
         {
+            var (value, name) = members[i];
             valuesByName.Add(name, value);
-            namesByValue.Add(value, name);
+            namesByValue.Add(value, JsonEncodedText.Encode(name, WireJson.WriterOptions.Encoder));
+            _members[i] = (value, Encoding.UTF8.GetBytes(name));
         }
 
         _valuesByName = valuesByName.ToFrozenDictionary(StringComparer.Ordinal);
@@ -46,11 +53,36 @@ internal sealed class EnumWireNames<TEnum>
     /// <returns><see langword="true"/> if the name is in the table.</returns>
     public bool TryGetValue(string name, out TEnum value) => _valuesByName.TryGetValue(name, out value);
 
+    /// <summary>Reads a member from the JSON string the reader is positioned on, like <see cref="TryGetValue"/> without creating the string.</summary>
+    /// <param name="json">The reader, positioned on a string.</param>
+    /// <param name="value">The member, or the zero member if the name is not in the table.</param>
+    /// <returns><see langword="true"/> if the name is in the table.</returns>
+    /// <exception cref="InvalidOperationException">The reader is not positioned on a string.</exception>
+    public bool TryRead(ref Utf8JsonReader json, out TEnum value)
+    {
+        foreach (var (member, name) in _members)
+        {
+            if (json.ValueTextEquals(name))
+            {
+                value = member;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
     /// <summary>Looks the wire name of a member up.</summary>
     /// <param name="value">The member.</param>
     /// <param name="name">The wire name, or <see langword="null"/> if the value is not in the table.</param>
     /// <returns><see langword="true"/> if the value is in the table.</returns>
-    public bool TryGetName(TEnum value, [NotNullWhen(true)] out string? name) => _namesByValue.TryGetValue(value, out name);
+    public bool TryGetName(TEnum value, [NotNullWhen(true)] out string? name)
+    {
+        var found = _namesByValue.TryGetValue(value, out var encoded);
+        name = found ? encoded.Value : null;
+        return found;
+    }
 
     /// <summary>Writes a property whose value is the wire name of a member.</summary>
     /// <param name="json">The writer.</param>
@@ -67,9 +99,9 @@ internal sealed class EnumWireNames<TEnum>
     /// <exception cref="ArgumentOutOfRangeException">The value is not in the table and is not the zero member.</exception>
     public void WriteIfSet(Utf8JsonWriter json, ReadOnlySpan<byte> propertyName, TEnum value)
     {
-        if (GetNameIfSet(value) is { } name)
+        if (!EqualityComparer<TEnum>.Default.Equals(value, default))
         {
-            json.WriteString(propertyName, name);
+            Write(json, propertyName, value);
         }
     }
 
@@ -84,7 +116,7 @@ internal sealed class EnumWireNames<TEnum>
             return null;
         }
 
-        return _namesByValue.TryGetValue(value, out var name) ? name : throw NotKnown(value);
+        return _namesByValue.TryGetValue(value, out var name) ? name.Value : throw NotKnown(value);
     }
 
     private ArgumentOutOfRangeException NotKnown(TEnum value) => new(nameof(value), value, $"Not a known {_typeName}.");

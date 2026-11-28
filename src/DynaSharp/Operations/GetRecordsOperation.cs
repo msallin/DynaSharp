@@ -67,9 +67,10 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
         var records = new ArrayBuilder<ChangeRecord>(pool);
         try
         {
+            var page = default(PageContext);
             while (reader.TryReadStartItem())
             {
-                records.Add(ReadChangeRecord(ref reader));
+                records.Add(ReadChangeRecord(ref reader, ref page));
             }
 
             return Array.AsReadOnly(records.ToArray());
@@ -80,7 +81,7 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
         }
     }
 
-    private static ChangeRecord ReadChangeRecord(ref DynamoDbReader reader)
+    private static ChangeRecord ReadChangeRecord(ref DynamoDbReader reader, ref PageContext page)
     {
         string? eventId = null;
         var eventName = OperationType.Unknown;
@@ -101,19 +102,19 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
             }
             else if (reader.AttributeNameEquals("eventVersion"u8))
             {
-                eventVersion = OperationJson.ReadString(ref reader);
+                eventVersion = OperationJson.ReadString(ref reader, likely: "1.1");
             }
             else if (reader.AttributeNameEquals("eventSource"u8))
             {
-                eventSource = OperationJson.ReadString(ref reader);
+                eventSource = OperationJson.ReadString(ref reader, likely: "aws:dynamodb");
             }
             else if (reader.AttributeNameEquals("awsRegion"u8))
             {
-                region = OperationJson.ReadString(ref reader);
+                region = page.Region = OperationJson.ReadString(ref reader, likely: page.Region);
             }
             else if (reader.AttributeNameEquals("dynamodb"u8))
             {
-                dynamoDb = ReadStreamRecord(ref reader);
+                dynamoDb = ReadStreamRecord(ref reader, ref page);
             }
             else if (reader.AttributeNameEquals("userIdentity"u8))
             {
@@ -137,10 +138,10 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
         };
     }
 
-    private static StreamRecord ReadStreamRecord(ref DynamoDbReader reader)
+    private static StreamRecord ReadStreamRecord(ref DynamoDbReader reader, ref PageContext page)
     {
         DateTimeOffset? approximateCreationDateTime = null;
-        IReadOnlyDictionary<string, AttributeValue>? keys = null;
+        Item? keys = null;
         Item? newImage = null;
         Item? oldImage = null;
         string? sequenceNumber = null;
@@ -155,15 +156,18 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
             }
             else if (reader.AttributeNameEquals("Keys"u8))
             {
-                keys = AttributeValueConverter.ReadItem(ref reader);
+                keys = ReadItem(ref reader, page.Keys);
+                page.Keys = keys.Shape;
             }
             else if (reader.AttributeNameEquals("NewImage"u8))
             {
-                newImage = AttributeValueConverter.ReadItem(ref reader);
+                newImage = ReadItem(ref reader, page.NewImage);
+                page.NewImage = newImage.Shape;
             }
             else if (reader.AttributeNameEquals("OldImage"u8))
             {
-                oldImage = AttributeValueConverter.ReadItem(ref reader);
+                oldImage = ReadItem(ref reader, page.OldImage);
+                page.OldImage = oldImage.Shape;
             }
             else if (reader.AttributeNameEquals("SequenceNumber"u8))
             {
@@ -195,6 +199,13 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
         };
     }
 
+    // The records of a page tend to have the same keys and images, so each one starts from the shapes of the one before.
+    private static Item ReadItem(ref DynamoDbReader reader, ItemShape? previous)
+    {
+        reader.ReadStartItem();
+        return AttributeValueConverter.ReadAttributes(ref reader, BuilderPools.Shared, previous);
+    }
+
     private static RecordIdentity ReadRecordIdentity(ref DynamoDbReader reader)
     {
         string? principalId = null;
@@ -217,5 +228,17 @@ internal readonly struct GetRecordsOperation : IOperation<GetRecordsRequest, Get
         }
 
         return new RecordIdentity { PrincipalId = principalId, Type = type };
+    }
+
+    // What the records of a page repeat: the shapes of their keys and images, and the region.
+    private struct PageContext
+    {
+        public ItemShape? Keys { get; set; }
+
+        public ItemShape? NewImage { get; set; }
+
+        public ItemShape? OldImage { get; set; }
+
+        public string? Region { get; set; }
     }
 }

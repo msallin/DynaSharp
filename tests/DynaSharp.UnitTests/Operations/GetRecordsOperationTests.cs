@@ -334,6 +334,63 @@ public sealed class GetRecordsOperationTests
     }
 
     [Test]
+    public async Task ReadResponse_NullsWhereStringsAndEnumsBelong_ReadAsDefaults()
+    {
+        // Arrange
+        const string json = """{"Records":[{"eventName":null,"eventVersion":null,"eventSource":null,"awsRegion":null,"dynamodb":{"StreamViewType":null}}]}""";
+
+        // Act
+        var record = Read(json).Records.Single();
+
+        // Assert
+        await Assert.That((record.EventName, record.EventVersion, record.EventSource, record.Region, record.DynamoDb?.StreamViewType))
+            .IsEqualTo((OperationType.Unknown, (string?)null, (string?)null, (string?)null, (StreamViewType?)StreamViewType.Unspecified));
+    }
+
+    [Test]
+    public async Task ReadResponse_RepeatedMetadata_IsOneStringPerTextAndKeepsWhatDiffers()
+    {
+        // Arrange
+        const string json = """
+            {"Records":[
+            {"eventVersion":"1.1","eventSource":"aws:dynamodb","awsRegion":"eu-central-1"},
+            {"eventVersion":"1.1","eventSource":"aws:dynamodb","awsRegion":"eu-central-1"},
+            {"eventVersion":"1.0","eventSource":"aws:other","awsRegion":"eu-west-1"}]}
+            """;
+
+        // Act
+        var records = Read(json).Records;
+
+        // Assert
+        await Assert.That((
+                ReferenceEquals(records[0].EventVersion, records[1].EventVersion),
+                ReferenceEquals(records[0].EventSource, records[1].EventSource),
+                ReferenceEquals(records[0].Region, records[1].Region),
+                records[2].EventVersion,
+                records[2].EventSource,
+                records[2].Region))
+            .IsEqualTo((true, true, true, "1.0", "aws:other", "eu-west-1"));
+    }
+
+    [Test]
+    public async Task ReadResponse_RecordsWithTheSameKeysAndImages_ReadEachOnesValues()
+    {
+        // Arrange
+        const string json = """
+            {"Records":[
+            {"dynamodb":{"Keys":{"pk":{"S":"a"}},"NewImage":{"pk":{"S":"a"},"n":{"N":"1"}},"OldImage":{"pk":{"S":"a"},"n":{"N":"0"}}}},
+            {"dynamodb":{"Keys":{"pk":{"S":"b"}},"NewImage":{"pk":{"S":"b"},"n":{"N":"2"}},"OldImage":{"pk":{"S":"b"},"m":{"N":"9"}}}}]}
+            """;
+
+        // Act
+        var second = Read(json).Records[1].DynamoDb!;
+
+        // Assert
+        await Assert.That((second.Keys!["pk"].AsString(), second.NewImage!["n"].AsNumber(), second.OldImage!["m"].AsNumber(), second.OldImage.Count))
+            .IsEqualTo(("b", "2", "9", 2));
+    }
+
+    [Test]
     public async Task ReadResponse_EmptyStreamRecordAndIdentity_HaveOnlyDefaults()
     {
         // Arrange

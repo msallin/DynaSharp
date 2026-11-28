@@ -22,15 +22,21 @@ internal readonly struct BatchWriteItemOperation : IOperation<BatchWriteItemRequ
         var json = writer.Json;
         json.WriteStartObject();
         json.WriteStartObject("RequestItems"u8);
-        foreach (var (table, writes) in request.RequestItems)
-        {
-            json.WriteStartArray(table);
-            for (var i = 0; i < writes.Count; i++)
-            {
-                BatchJson.WriteWriteRequest(writer, writes[i]);
-            }
 
-            json.WriteEndArray();
+        // A Dictionary, which is what callers pass, has an enumerator that is not boxed.
+        if (request.RequestItems is Dictionary<string, IReadOnlyList<WriteRequest>> dictionary)
+        {
+            foreach (var (table, writes) in dictionary)
+            {
+                WriteTable(writer, table, writes);
+            }
+        }
+        else
+        {
+            foreach (var (table, writes) in request.RequestItems)
+            {
+                WriteTable(writer, table, writes);
+            }
         }
 
         json.WriteEndObject();
@@ -59,6 +65,17 @@ internal readonly struct BatchWriteItemOperation : IOperation<BatchWriteItemRequ
     }
 
     public static IReadOnlyList<ConsumedCapacity>? GetConsumedCapacity(BatchWriteItemResponse response) => response.ConsumedCapacity;
+
+    private static void WriteTable(DynamoDbWriter writer, string table, IReadOnlyList<WriteRequest> writes)
+    {
+        writer.Json.WriteStartArray(table);
+        for (var i = 0; i < writes.Count; i++)
+        {
+            BatchJson.WriteWriteRequest(writer, writes[i]);
+        }
+
+        writer.Json.WriteEndArray();
+    }
 
     // "UnprocessedItems":{"Shop":[{"PutRequest":{...}}]}, parsed into requests by table.
     private struct UnprocessedItems : IResponseMember

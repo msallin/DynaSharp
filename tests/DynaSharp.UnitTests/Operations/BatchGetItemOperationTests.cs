@@ -197,6 +197,19 @@ public sealed class BatchGetItemOperationTests
     }
 
     [Test]
+    public async Task WriteRequest_RequestItemsNotADictionary_WritesTheKeysOfTheTable()
+    {
+        // Arrange
+        var request = new BatchGetItemRequest { RequestItems = Request().RequestItems.ToDictionary().AsReadOnly() };
+
+        // Act
+        var json = Write(request);
+
+        // Assert
+        await Assert.That(json).IsEqualTo("""{"RequestItems":{"Users":{"Keys":[{"pk":{"S":"user-1"}}]}}}""");
+    }
+
+    [Test]
     public async Task WriteRequest_EverythingSet_WritesInRequestOrder()
     {
         // Arrange

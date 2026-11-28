@@ -94,6 +94,25 @@ public sealed class GetItemOperationTests
     }
 
     [Test]
+    public async Task WriteRequest_ExpressionAttributeNamesNotADictionary_WritesThem()
+    {
+        // Arrange
+        var request = new GetItemRequest
+        {
+            TableName = "Users",
+            Key = Key,
+            ProjectionExpression = "#n",
+            ExpressionAttributeNames = new Dictionary<string, string> { ["#n"] = "name" }.AsReadOnly(),
+        };
+
+        // Act
+        var json = Write(request);
+
+        // Assert
+        await Assert.That(json).IsEqualTo("""{"TableName":"Users","Key":{"pk":{"S":"user-1"}},"ProjectionExpression":"#n","ExpressionAttributeNames":{"#n":"name"}}""");
+    }
+
+    [Test]
     public async Task WriteRequest_EmptyExpressionAttributeNames_OmitsThem()
     {
         // Arrange
