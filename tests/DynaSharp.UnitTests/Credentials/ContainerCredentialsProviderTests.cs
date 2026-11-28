@@ -59,6 +59,44 @@ public sealed class ContainerCredentialsProviderTests
     }
 
     [Test]
+    public async Task GetCredentialsAsync_CredentialsHeld_ReadsNoVariable()
+    {
+        // Arrange (the variables decide at a fetch, and a call that returns the current credentials fetches nothing)
+        var time = new ManualTimeProvider();
+        using var handler = new StubHandler(_ => StubResponse.Json(ContainerJson(time.GetUtcNow().AddHours(6))));
+        var reads = 0;
+        var provider = Create(handler, name => { reads++; return EcsEnvironment(name); }, time);
+        await provider.GetCredentialsAsync(CancellationToken.None);
+        reads = 0;
+
+        // Act
+        await provider.GetCredentialsAsync(CancellationToken.None);
+
+        // Assert
+        await Assert.That(reads).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task GetCredentialsAsync_VariablesUnsetBeforeARefresh_ThrowsAndSaysSo()
+    {
+        // Arrange
+        var time = new ManualTimeProvider();
+        using var handler = new StubHandler(_ => StubResponse.Json(ContainerJson(time.GetUtcNow().AddMinutes(20))));
+        var configured = true;
+        var provider = Create(handler, name => configured ? EcsEnvironment(name) : null, time);
+        await provider.GetCredentialsAsync(CancellationToken.None);
+        configured = false;
+        time.Advance(TimeSpan.FromMinutes(11));
+
+        // Act
+        var act = async () => await provider.GetCredentialsAsync(CancellationToken.None);
+
+        // Assert
+        await Assert.That(act).ThrowsExactly<CredentialsUnavailableException>()
+            .WithMessageContaining("neither AWS_CONTAINER_CREDENTIALS_RELATIVE_URI nor AWS_CONTAINER_CREDENTIALS_FULL_URI is set", StringComparison.Ordinal);
+    }
+
+    [Test]
     public async Task TryGetCredentialsAsync_EmptyVariables_CountAsUnset()
     {
         // Arrange

@@ -104,11 +104,8 @@ public sealed class InstanceMetadataCredentialsProvider : IRefreshableCredential
     /// endpoint variable is invalid. During the mandatory refresh period, the failure of a refresh is thrown as well.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await TryGetCredentialsAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials(SourceName);
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(cancellationToken), SourceName);
 
     /// <summary>
     /// Drops credentials that DynamoDB rejected as expired, so that the next <see cref="GetCredentialsAsync"/> fetches new ones.
@@ -124,10 +121,7 @@ public sealed class InstanceMetadataCredentialsProvider : IRefreshableCredential
         return true;
     }
 
-    internal ValueTask<CredentialsOutcome> TryGetCredentialsAsync(CancellationToken cancellationToken) =>
-        IsTrue(_getEnvironmentVariable(DisabledVariable))
-            ? ValueTask.FromResult(CredentialsOutcome.DoesNotApply($"it is disabled by {DisabledVariable}=true"))
-            : _cache.GetAsync(cancellationToken);
+    internal ValueTask<CredentialsOutcome> TryGetCredentialsAsync(CancellationToken cancellationToken) => _cache.GetAsync(cancellationToken);
 
     private static bool IsTrue(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
@@ -139,9 +133,9 @@ public sealed class InstanceMetadataCredentialsProvider : IRefreshableCredential
         return (end < 0 ? text : text[..end]).Trim();
     }
 
-    private string ResolveBaseUrl()
+    private static string ResolveBaseUrl(SharedSettings shared)
     {
-        var text = SharedConfigFiles.ReadSetting(_getEnvironmentVariable, _readFile, EndpointVariable, EndpointSetting) ?? DefaultEndpointOfMode();
+        var text = shared.Read(EndpointVariable, EndpointSetting) ?? DefaultEndpointOfMode(shared);
 
         // The value is not echoed: it may carry secrets in its user info.
         return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0
@@ -149,9 +143,9 @@ public sealed class InstanceMetadataCredentialsProvider : IRefreshableCredential
             : throw new CredentialsUnavailableException($"{EndpointVariable} or {EndpointSetting} must be an absolute http or https URL without user info.");
     }
 
-    private string DefaultEndpointOfMode()
+    private static string DefaultEndpointOfMode(SharedSettings shared)
     {
-        var mode = SharedConfigFiles.ReadSetting(_getEnvironmentVariable, _readFile, EndpointModeVariable, EndpointModeSetting);
+        var mode = shared.Read(EndpointModeVariable, EndpointModeSetting);
         if (mode is null || string.Equals(mode, "IPv4", StringComparison.OrdinalIgnoreCase))
         {
             return DefaultEndpoint;
@@ -164,16 +158,23 @@ public sealed class InstanceMetadataCredentialsProvider : IRefreshableCredential
 
     // A problem of the service counts as "does not apply", because off EC2 that is what it means, and this is the last source of the
     // default chain: there is nothing it could fall through to. A source that comes after it must change this.
+    // Whether the service is disabled is a question of each fetch, and not of each call: the cache answers those that only return the current credentials.
     private async ValueTask<CredentialsOutcome> FetchAsync()
     {
-        var baseUrl = ResolveBaseUrl();
+        if (IsTrue(_getEnvironmentVariable(DisabledVariable)))
+        {
+            return CredentialsOutcome.DoesNotApply($"it is disabled by {DisabledVariable}=true");
+        }
+
+        var shared = new SharedSettings(_getEnvironmentVariable, _readFile);
+        var baseUrl = ResolveBaseUrl(shared);
         var token = await RequestTokenAsync(baseUrl).ConfigureAwait(false);
         if (token.Problem is { } tokenProblem)
         {
             return CredentialsOutcome.DoesNotApply(tokenProblem);
         }
 
-        if (token.Value is null && IsTrue(SharedConfigFiles.ReadSetting(_getEnvironmentVariable, _readFile, V1DisabledVariable, V1DisabledSetting)))
+        if (token.Value is null && IsTrue(shared.Read(V1DisabledVariable, V1DisabledSetting)))
         {
             return CredentialsOutcome.DoesNotApply($"the IMDSv2 token is not available and IMDSv1 is disabled by {V1DisabledVariable}=true or {V1DisabledSetting}=true");
         }

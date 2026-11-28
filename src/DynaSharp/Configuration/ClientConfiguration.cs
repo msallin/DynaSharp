@@ -121,7 +121,7 @@ internal sealed record ClientConfiguration
 
         readFile ??= TextFiles.DiskReader;
         var loggerFactory = options.LoggerFactory ?? NullLoggerFactory.Instance;
-        var (region, regionSource) = options.Region is { } configured ? (configured, OptionsSource) : ResolveRegion(getEnvironmentVariable, readFile);
+        var (region, regionSource) = options.Region is { } configured ? (configured, OptionsSource) : ResolveRegion(new SharedSettings(getEnvironmentVariable, readFile));
         var (endpoint, endpointSource) = ResolveEndpoint(options, region, getEnvironmentVariable, service);
         var clock = new ClockSkewCorrection(options.TimeProvider);
 
@@ -143,14 +143,13 @@ internal sealed record ClientConfiguration
     }
 
     /// <summary>Finds the region of a client without one in its options: <c>AWS_REGION</c>, <c>AWS_DEFAULT_REGION</c> and the selected profile.</summary>
-    /// <param name="getEnvironmentVariable">Reads an environment variable.</param>
-    /// <param name="readFile">Reads the shared AWS files.</param>
+    /// <param name="shared">Reads the environment and the selected profile.</param>
     /// <returns>The region and where it came from.</returns>
     /// <exception cref="InvalidOperationException">No region is set, or the one that is set is invalid. The message says what was tried.</exception>
-    internal static (AwsRegion Region, string Source) ResolveRegion(Func<string, string?> getEnvironmentVariable, ReadTextFile readFile)
+    internal static (AwsRegion Region, string Source) ResolveRegion(SharedSettings shared)
     {
         SelectedProfile selected = default;
-        var (region, source) = FindRegion(getEnvironmentVariable, () => (selected = SharedConfigFiles.SelectProfile(getEnvironmentVariable, readFile)).Profile);
+        var (region, source) = FindRegion(shared.GetEnvironmentVariable, () => (selected = shared.Selected).Profile);
         return region is null
             ? throw new InvalidOperationException(
                 $"No AWS region configured. Set {nameof(DynamoDbClientOptions)}.{nameof(DynamoDbClientOptions.Region)}, " +

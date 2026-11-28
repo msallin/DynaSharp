@@ -77,25 +77,6 @@ internal sealed class SharedConfigFiles
         Load(getEnvironmentVariable, readFile, FindHomeDirectory(getEnvironmentVariable));
 
     /// <summary>
-    /// Reads a setting that the environment and the selected profile can both give, in that order, as the AWS SDKs do. The files are read only
-    /// when the variable is unset or empty. Never throws: a missing, unreadable or malformed file, or a missing profile, means that the setting is not set.
-    /// </summary>
-    /// <param name="getEnvironmentVariable">Reads an environment variable.</param>
-    /// <param name="readFile">Reads a file.</param>
-    /// <param name="variable">The environment variable.</param>
-    /// <param name="setting">The lower-case name of the setting in the profile.</param>
-    /// <returns>The first value that is not empty, or <see langword="null"/>.</returns>
-    public static string? ReadSetting(Func<string, string?> getEnvironmentVariable, ReadTextFile readFile, string variable, string setting)
-    {
-        if (getEnvironmentVariable(variable) is { Length: > 0 } fromEnvironment)
-        {
-            return fromEnvironment;
-        }
-
-        return SelectProfile(getEnvironmentVariable, readFile).Profile?.GetText(setting);
-    }
-
-    /// <summary>
     /// Finds the profile that <c>AWS_PROFILE</c> selects. Never throws: a missing, unreadable or malformed file just
     /// means that there is no profile, and <see cref="SelectedProfile.Problem"/> says why.
     /// </summary>

@@ -970,7 +970,8 @@ public sealed class RefreshingCredentialsCacheTests
     [Test]
     public async Task GetAsync_AnotherCallerRefreshesAfterTheFastPathLooked_UsesThoseCredentialsWithoutAnotherFetch()
     {
-        // Arrange (the hook runs a complete refresh between the cheap check and the lock, which no schedule of threads can force)
+        // Arrange (the hook runs a complete refresh while the fast path reads the clock, after it looked at the credentials and before the lock,
+        // which no schedule of threads can force)
         var inner = new ManualTimeProvider();
         var hooked = new HookedTimeProvider(inner);
         var calls = 0;
@@ -983,7 +984,7 @@ public sealed class RefreshingCredentialsCacheTests
         inner.Advance(TimeSpan.FromMinutes(6));
         hooked.OnGetUtcNow = callNumber =>
         {
-            if (callNumber == 2)
+            if (callNumber == 1)
             {
                 cache.GetAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
             }
@@ -995,6 +996,59 @@ public sealed class RefreshingCredentialsCacheTests
 
         // Assert
         await Assert.That((outcome.Credentials!.AccessKeyId, calls)).IsEqualTo(("key1", 2));
+    }
+
+    [Test]
+    public async Task GetAsync_AnotherCallerFailsARefreshAfterTheFastPathLooked_ReturnsTheCurrentCredentialsWithoutAnotherFetch()
+    {
+        // Arrange (as above: the hook runs a refresh that fails between the fast path and the lock, which starts the retry interval)
+        var inner = new ManualTimeProvider();
+        var hooked = new HookedTimeProvider(inner);
+        var calls = 0;
+        var cache = new RefreshingCredentialsCache(
+            "test source",
+            hooked,
+            NullLogger.Instance,
+            () => Interlocked.Increment(ref calls) == 1 ? Found(Credentials("old", inner.GetUtcNow().AddMinutes(20))) : Fail("unavailable", inner));
+        await cache.GetAsync(CancellationToken.None);
+        inner.Advance(TimeSpan.FromMinutes(6));
+        hooked.OnGetUtcNow = callNumber =>
+        {
+            if (callNumber == 1)
+            {
+                cache.GetAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
+            }
+        };
+        hooked.Reset();
+
+        // Act
+        var outcome = await cache.GetAsync(CancellationToken.None);
+
+        // Assert
+        await Assert.That((outcome.Credentials!.AccessKeyId, calls)).IsEqualTo(("old", 2));
+    }
+
+    [Test]
+    public async Task GetAsync_AnotherCallerFetchesCredentialsWithoutExpirationAfterTheFastPathLooked_UsesThemWithoutAnotherFetch()
+    {
+        // Arrange (as above, with nothing fetched yet)
+        var inner = new ManualTimeProvider();
+        var hooked = new HookedTimeProvider(inner);
+        var calls = 0;
+        var cache = new RefreshingCredentialsCache("test source", hooked, NullLogger.Instance, () => Fetched(ref calls, Credentials("key", null)));
+        hooked.OnGetUtcNow = callNumber =>
+        {
+            if (callNumber == 1)
+            {
+                cache.GetAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
+            }
+        };
+
+        // Act
+        var outcome = await cache.GetAsync(CancellationToken.None);
+
+        // Assert
+        await Assert.That((outcome.Credentials!.AccessKeyId, calls)).IsEqualTo(("key", 1));
     }
 
     [Test]

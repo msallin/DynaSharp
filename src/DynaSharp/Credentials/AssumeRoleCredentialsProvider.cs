@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using DynaSharp.Configuration;
 using DynaSharp.Retries;
 using DynaSharp.Signing;
 using Microsoft.Extensions.Logging;
@@ -51,6 +52,7 @@ public sealed class AssumeRoleCredentialsProvider : IRefreshableCredentialsProvi
     private readonly Settings _settings;
     private readonly CredentialsDependencies _dependencies;
     private readonly ILogger _logger;
+    private readonly string _sourceName;
     private readonly RefreshingCredentialsCache _cache;
     private readonly UnencryptedEndpointWarning _unencrypted;
 
@@ -82,7 +84,8 @@ public sealed class AssumeRoleCredentialsProvider : IRefreshableCredentialsProvi
         _dependencies = dependencies;
         _logger = dependencies.LoggerFactory.CreateLogger<AssumeRoleCredentialsProvider>();
         _unencrypted = new UnencryptedEndpointWarning(_logger, CredentialsLog.UnencryptedStsEndpoint);
-        _cache = new RefreshingCredentialsCache($"role {settings.RoleArn}", dependencies.TimeProvider, _logger, FetchAsync);
+        _sourceName = $"role {settings.RoleArn}";
+        _cache = new RefreshingCredentialsCache(_sourceName, dependencies.TimeProvider, _logger, FetchAsync);
     }
 
     /// <summary>
@@ -95,11 +98,8 @@ public sealed class AssumeRoleCredentialsProvider : IRefreshableCredentialsProvi
     /// period, the failure of a refresh is thrown as well.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await _cache.GetAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials($"role {_settings.RoleArn}");
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(cancellationToken), _sourceName);
 
     /// <summary>
     /// Drops credentials that DynamoDB rejected as expired, so that the next <see cref="GetCredentialsAsync"/> assumes the role again.
@@ -185,21 +185,21 @@ public sealed class AssumeRoleCredentialsProvider : IRefreshableCredentialsProvi
     // emulator does not care and a VPC endpoint comes with the region of the client.
     private (Uri Endpoint, string SigningRegion, string FailureNote) ResolveEndpoint()
     {
-        var getEnvironmentVariable = _dependencies.GetEnvironmentVariable;
-        var (endpoint, region, note) = Sts.ResolveEndpoint(getEnvironmentVariable, _dependencies.ReadFile, _settings.Endpoint, () => _settings.Region ?? Sts.ResolveRegion(getEnvironmentVariable, _dependencies.ReadFile));
+        var shared = new SharedSettings(_dependencies.GetEnvironmentVariable, _dependencies.ReadFile);
+        var (endpoint, region, note) = Sts.ResolveEndpoint(shared, _settings.Endpoint, () => _settings.Region ?? Sts.ResolveRegion(shared));
         if (endpoint == Sts.GlobalEndpoint)
         {
             return (endpoint, "us-east-1", note);
         }
 
-        return (endpoint, (region ?? _settings.Region ?? TryResolveRegion())?.Name ?? "us-east-1", note);
+        return (endpoint, (region ?? _settings.Region ?? TryResolveRegion(shared))?.Name ?? "us-east-1", note);
     }
 
-    private AwsRegion? TryResolveRegion()
+    private static AwsRegion? TryResolveRegion(SharedSettings shared)
     {
         try
         {
-            return Sts.ResolveRegion(_dependencies.GetEnvironmentVariable, _dependencies.ReadFile);
+            return Sts.ResolveRegion(shared);
         }
         catch (CredentialsUnavailableException)
         {

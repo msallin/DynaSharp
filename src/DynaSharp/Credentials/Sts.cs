@@ -76,43 +76,41 @@ internal static class Sts
     /// Finds the endpoint as botocore does: <paramref name="explicitEndpoint"/>, then <c>AWS_ENDPOINT_URL_STS</c> and <c>AWS_ENDPOINT_URL</c>, then the
     /// regional endpoint, or the global one for <c>AWS_STS_REGIONAL_ENDPOINTS=legacy</c> (or <c>sts_regional_endpoints = legacy</c> in the selected profile) and a region of botocore's list.
     /// </summary>
-    /// <param name="getEnvironmentVariable">Reads an environment variable.</param>
-    /// <param name="readFile">Reads the shared AWS files.</param>
+    /// <param name="shared">Reads the environment and the selected profile.</param>
     /// <param name="explicitEndpoint">An endpoint given in code, or <see langword="null"/>.</param>
     /// <param name="region">The region, or a function that finds it. It is asked only when no endpoint is configured.</param>
     /// <returns>
     /// The endpoint, the region it is in when it came from the region, otherwise <see langword="null"/>, and what a failed call adds to its message: <see cref="ClientConfiguration.GenericEndpointNote"/>.
     /// </returns>
     /// <exception cref="CredentialsUnavailableException">An endpoint variable is no valid endpoint, or the region is needed and not known.</exception>
-    public static (Uri Endpoint, AwsRegion? Region, string FailureNote) ResolveEndpoint(Func<string, string?> getEnvironmentVariable, ReadTextFile readFile, Uri? explicitEndpoint, Func<AwsRegion> region)
+    public static (Uri Endpoint, AwsRegion? Region, string FailureNote) ResolveEndpoint(SharedSettings shared, Uri? explicitEndpoint, Func<AwsRegion> region)
     {
         if (explicitEndpoint is not null)
         {
             return (explicitEndpoint, null, string.Empty);
         }
 
-        if (CredentialsHttp.FindConfiguredEndpoint(getEnvironmentVariable, EndpointVariable, "STS") is ({ } configured, var note))
+        if (CredentialsHttp.FindConfiguredEndpoint(shared.GetEnvironmentVariable, EndpointVariable, "STS") is ({ } configured, var note))
         {
             return (configured, null, note);
         }
 
         var resolved = region();
-        var endpoint = string.Equals(SharedConfigFiles.ReadSetting(getEnvironmentVariable, readFile, RegionalEndpointsVariable, "sts_regional_endpoints"), "legacy", StringComparison.OrdinalIgnoreCase) && Array.IndexOf(LegacyGlobalRegions, resolved.Name) >= 0
+        var endpoint = string.Equals(shared.Read(RegionalEndpointsVariable, "sts_regional_endpoints"), "legacy", StringComparison.OrdinalIgnoreCase) && Array.IndexOf(LegacyGlobalRegions, resolved.Name) >= 0
             ? GlobalEndpoint
             : resolved.StsEndpoint;
         return (endpoint, resolved, string.Empty);
     }
 
     /// <summary>Finds the region of a provider that no client made, as a client would: <c>AWS_REGION</c>, <c>AWS_DEFAULT_REGION</c>, the selected profile.</summary>
-    /// <param name="getEnvironmentVariable">Reads an environment variable.</param>
-    /// <param name="readFile">Reads the shared AWS files.</param>
+    /// <param name="shared">Reads the environment and the selected profile.</param>
     /// <returns>The region.</returns>
     /// <exception cref="CredentialsUnavailableException">There is none: without a region there is no regional endpoint, and no reason to pick another one silently.</exception>
-    public static AwsRegion ResolveRegion(Func<string, string?> getEnvironmentVariable, ReadTextFile readFile)
+    public static AwsRegion ResolveRegion(SharedSettings shared)
     {
         try
         {
-            return ClientConfiguration.ResolveRegion(getEnvironmentVariable, readFile).Region;
+            return ClientConfiguration.ResolveRegion(shared).Region;
         }
         catch (InvalidOperationException exception)
         {

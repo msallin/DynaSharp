@@ -184,6 +184,47 @@ public sealed class InstanceMetadataCredentialsProviderTests
     }
 
     [Test]
+    public async Task GetCredentialsAsync_CredentialsHeld_ReadsNoVariable()
+    {
+        // Arrange (AWS_EC2_METADATA_DISABLED decides at a fetch, and a call that returns the current credentials fetches nothing)
+        var imds = new FakeImds();
+        var reads = 0;
+        var provider = Create(imds, environment: _ =>
+        {
+            reads++;
+            return null;
+        });
+        await provider.GetCredentialsAsync(CancellationToken.None);
+        reads = 0;
+
+        // Act
+        await provider.GetCredentialsAsync(CancellationToken.None);
+
+        // Assert
+        await Assert.That(reads).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task GetCredentialsAsync_EndpointSettingsInTheProfile_ReadsTheFilesOncePerFetch()
+    {
+        // Arrange (the endpoint, its mode and the IMDSv1 setting all come from the profile)
+        var imds = new FakeImds();
+        var files = ProfileFile("region = eu-west-1");
+        var reads = 0;
+        var provider = Create(imds, environment: Env(("HOME", ProfileHome)), files: path =>
+        {
+            reads++;
+            return files(path);
+        });
+
+        // Act
+        await provider.GetCredentialsAsync(CancellationToken.None);
+
+        // Assert (the credentials file and the config file)
+        await Assert.That(reads).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task GetCredentialsAsync_DefaultEndpoint_IsTheLinkLocalAddress()
     {
         // Arrange

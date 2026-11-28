@@ -54,4 +54,46 @@ public sealed class CredentialsOutcomeTests
         // Assert
         await Assert.That(act).ThrowsExactly<CredentialsUnavailableException>().WithMessage("No credentials from the test source: it is stuck.", StringComparison.Ordinal);
     }
+
+    [Test]
+    public async Task GetCredentialsAsync_CompletedWithCredentials_ReturnsThemCompleted()
+    {
+        // Arrange
+        var credentials = new AwsCredentials("id", "secret");
+
+        // Act
+        var pending = CredentialsOutcome.GetCredentialsAsync(ValueTask.FromResult(CredentialsOutcome.Found(credentials)), "test source");
+
+        // Assert
+        await Assert.That((pending.IsCompletedSuccessfully, ReferenceEquals(pending.Result, credentials))).IsEqualTo((true, true));
+    }
+
+    [Test]
+    public async Task GetCredentialsAsync_CompletedWithoutCredentials_FailsTheTaskAndNotTheCall()
+    {
+        // Arrange
+        var outcome = ValueTask.FromResult(CredentialsOutcome.DoesNotApply("not set"));
+
+        // Act
+        var pending = CredentialsOutcome.GetCredentialsAsync(outcome, "test source");
+
+        // Assert
+        await Assert.That(async () => await pending).ThrowsExactly<CredentialsUnavailableException>()
+            .WithMessage("No credentials from the test source: not set.", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task GetCredentialsAsync_Pending_ReturnsTheCredentialsOnceTheyArrive()
+    {
+        // Arrange
+        var credentials = new AwsCredentials("id", "secret");
+        var source = new TaskCompletionSource<CredentialsOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = CredentialsOutcome.GetCredentialsAsync(new ValueTask<CredentialsOutcome>(source.Task), "test source");
+
+        // Act
+        source.SetResult(CredentialsOutcome.Found(credentials));
+
+        // Assert
+        await Assert.That(ReferenceEquals(await pending, credentials)).IsTrue();
+    }
 }

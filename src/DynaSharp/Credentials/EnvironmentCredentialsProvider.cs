@@ -63,11 +63,8 @@ public sealed class EnvironmentCredentialsProvider : IRefreshableCredentialsProv
     /// <c>AWS_ACCESS_KEY_ID</c> or <c>AWS_SECRET_ACCESS_KEY</c> is not set or empty, or <c>AWS_CREDENTIAL_EXPIRATION</c> is not a time or has passed.
     /// The next call reads the environment again.
     /// </exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await _cache.GetAsync(CancellationToken.None).ConfigureAwait(false);
-        return outcome.Credentials!;
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(CancellationToken.None), SourceName);
 
     /// <summary>
     /// Drops credentials that DynamoDB rejected as expired, if <c>AWS_CREDENTIAL_EXPIRATION</c> gave them an expiration, so that the next call reads the

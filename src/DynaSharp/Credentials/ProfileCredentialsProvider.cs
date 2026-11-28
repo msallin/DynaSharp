@@ -102,11 +102,10 @@ public sealed class ProfileCredentialsProvider : IRefreshableCredentialsProvider
     /// a setting that DynaSharp does not support or a role that is configured wrongly, or STS or its <c>credential_process</c> fails. The message says which.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled while a program ran.</exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await TryGetCredentialsAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials("shared AWS files");
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        Volatile.Read(ref _resolved) is { } resolved
+            ? resolved.GetCredentialsAsync(cancellationToken)
+            : CredentialsOutcome.GetCredentialsAsync(TryGetCredentialsAsync(cancellationToken), "shared AWS files");
 
     /// <summary>
     /// Drops credentials that DynamoDB rejected as expired, if the profile gets them from a source that can be asked again. A client does this by itself.
