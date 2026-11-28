@@ -21,7 +21,6 @@ How to work:
 ## Open
 
 Release and quality:
-- [~] Claude (2026-11-28): **perf sweep** of `src/`: duplicated work, LINQ, boxing and allocations on per-request, per-item and per-keystroke paths, found by a line-by-line review; one pull request.
 - [ ] **Stryker cycle** before the next release (owner, 2026-11-06), break at 90 % per shard. `generators` and `testing` have no score of a CI run yet (they hit the six-hour limit in run 41671331841); `coordination` is at 96.15 % locally (see Stryker verdicts): run them, split a shard by its `mutate` glob if it outgrows the limit, work the survivors. The `fluent` (163) and `core` (226) survivors of `e78cb67` are worked off, kills checked by hand; one run of those two shards confirms their scores.
 - [ ] The open questions of the fake (Fidelity section): ask real DynamoDB through `FidelityTests` when one matters.
 
@@ -72,6 +71,7 @@ Git history has the detail; each line says what an area delivered and where it l
 - Stryker survivors of `fluent` and `core` on `e78cb67`, of `coordination` and `testing` on `9776bc6`: the equivalent ones under Stryker verdicts.
 - Consumer feedback after 0.12.1 (2026-11-28): `FakeDynamoDb.ExpireStreamIterators()`, so a test of `onGap` needs neither `FailNext` nor a clock moved by 16 minutes (Decisions, 2026-11-28).
 - Consumer feedback after 0.12.1 (2026-11-28): [Looking up a value from outside](../docs/generated-code.md#looking-up-a-value-from-outside) says that `TryOf` takes a value of spaces only, as DynamoDB does, and that treating a blank value as no lookup is the app's call.
+- Perf sweep (2026-11-28), a line-by-line review of `src/` for accidental waste, then one fix per finding: cached credentials served without reading the environment, the clock twice or a lock; SigV4 with the UTF-8 of host and credentials kept; pooled body reads; a per-thread render buffer; GetRecords carrying shapes and repeated strings; continuation tokens checked without building an item; byte switches in the generated name dispatch; one model catalog per compilation for the analyzers and no display strings in symbol checks; the fake comparing canonical numbers as text, keeping item sizes, seeking a query's range and checking a put once. What was left out, and why, is under Findings.
 
 ## Decisions
 
@@ -186,6 +186,13 @@ Tools:
 - `SetActivityTags` must never throw (the span starts before the `try`). Internal converter classes trigger CA1812 in consumers: doc examples use `public sealed class`.
 - `ClientConfiguration.Resolve` without a region and a reader reads the machine's shared files: tests set a region or pass a reader.
 - Docker: the Dynoxide tags on `ghcr` have no `v`; Testcontainers also pulls `testcontainers/ryuk` from Docker Hub.
+
+Perf sweep (2026-11-28), left out on purpose:
+- Map keys of a `Dictionary<string, T>` are not interned in `NameTable.Shared`: they are data of high cardinality and would evict attribute names from its fixed slots.
+- `At` keeps its one concatenation (the path lives in the public `Attr`); generated key builders keep passing strings to `SortKeyCondition`/`PartitionKey<T>` (typed values would widen the public API for one string per query); key-template metadata keeps `object?[]` (once per update, public `Mapping` shape); repeated getter reads in `WriteAttributes` are not hoisted (the JIT inlines auto-properties).
+- Coordination spans build their tags without a `HasListeners()` guard: TUnit listens to every source, so the guard's branch cannot be covered.
+- The fake keeps re-walking the partitions before a Scan's `ExclusiveStartKey` (a `SortedDictionary` cannot seek), keeps `KeySchema.Names` uncached (a record, so a cached array breaks equality under `with`), and parses `RecordedRequest.BodyJson` on each read (a shared `JsonDocument` is not safe to read from several threads).
+- With `ProjectionList.Resolve`, a name counts once per placeholder that stands for it: sized by the map alone, a traced projection repeating a long name overflowed (found in review). The byte switch of the generated dispatch falls back to tests in turn for names that differ in no byte (three enum members stored under one name overflowed the generator's stack).
 
 Behaviour by design (documented):
 - After a lost response, a retried conditional or versioned write fails its own condition although the first attempt applied, and `RetryOnConflictAsync` then applies the change again; `.MaxAttempts(1)` on the write avoids it. The library cannot tell a duplicate delivery from its own retry; compare the item of `ReturnOldOnFailure()`.
