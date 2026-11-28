@@ -191,9 +191,8 @@ internal readonly struct BatchGetOperation<T> : IBatchOperation<BatchGetResult<T
             reader.ReadStartItem();
             while (reader.TryReadAttributeName())
             {
-                var name = reader.GetAttributeName();
-                var own = name == table.Name;
-                var slotTable = slots?.TableNamed(name);
+                var own = reader.Json.ValueTextEquals(table.Name);
+                var slotTable = slots?.TableNamed(reader.GetAttributeName());
                 OperationJson.ReadStartArray(ref reader);
                 var first = reader;
                 var position = 0;

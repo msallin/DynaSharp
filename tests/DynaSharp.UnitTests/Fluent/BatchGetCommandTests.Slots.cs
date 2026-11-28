@@ -77,6 +77,42 @@ public sealed partial class BatchGetCommandTests
     }
 
     [Test]
+    [Arguments("""{"n":{"N":"2"},"v":{"S":"found"},"id":{"S":"x"}}""", "x")]
+    [Arguments("""{"id":{"S":"x"},"v":{"S":"found"},"n":{"N":"2"}}""", "x")]
+    [Arguments("""{"n":{"N":"2"},"id":{"S":"a key much longer than the room that the first key of a batch gets, which is sixty-four characters"},"v":{"S":"found"}}""", "a key much longer than the room that the first key of a batch gets, which is sixty-four characters")]
+    public async Task SendAsync_KeyAttributesInEitherOrder_FindsTheItem(string item, string partitionKey)
+    {
+        // Arrange (DynamoDB gives the attributes of an item in no order)
+        using var handler = new StubHandler(_ => StubResponse.Json($$$"""{"Responses":{"Other":[{{{item}}}]}}"""));
+        using var client = TestClient.Create(handler);
+        var other = client.Table("Other", "id", "n");
+
+        // Act
+        var result = await client.Table("Shop", "pk").BatchGet().Get(other, partitionKey, 2, out var slot).SendAsync();
+
+        // Assert
+        await Assert.That(result.Read(slot).Item?.GetString("v")).IsEqualTo("found");
+    }
+
+    [Test]
+    [Arguments("""{"n":{"N":"2"}}""")]
+    [Arguments("""{"id":{"S":"x2"}}""")]
+    [Arguments("""{"id":{"S":"x"},"n":{"N":"22"}}""")]
+    public async Task SendAsync_ItemOfAnotherKey_MatchesNothing(string item)
+    {
+        // Arrange (an answer DynamoDB would not give)
+        using var handler = new StubHandler(_ => StubResponse.Json($$$"""{"Responses":{"Other":[{{{item}}}]}}"""));
+        using var client = TestClient.Create(handler);
+        var other = client.Table("Other", "id", "n");
+
+        // Act
+        var result = await client.Table("Shop", "pk").BatchGet().Get(other, "x", 2, out var slot).SendAsync();
+
+        // Assert
+        await Assert.That(result.Read(slot).Found).IsFalse();
+    }
+
+    [Test]
     public async Task SendAsync_NumberKeyThatIsNoNumber_MatchesNothing()
     {
         // Arrange (an answer DynamoDB would not give: a key that is no number)
