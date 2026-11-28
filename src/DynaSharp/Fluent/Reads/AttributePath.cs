@@ -14,9 +14,10 @@ internal static class AttributePath<TValue, TConverter>
     /// <param name="path">The whole path, for what a failure says.</param>
     /// <param name="owner">What the attribute is read from, for what a failure says, or <see langword="null"/> for the type of the value.</param>
     /// <param name="value">The value, if it is there.</param>
+    /// <param name="toEnd">Whether the reader goes on to the closing brace after the attribute. A copy of a reader that is thrown away stops at the attribute.</param>
     /// <returns><see langword="true"/> if the attribute is there and the converter does not count its value as missing.</returns>
     /// <exception cref="DynamoDbMappingException">The value cannot be read as <typeparamref name="TValue"/>.</exception>
-    public static bool TryRead(ref DynamoDbReader reader, ReadOnlySpan<char> rest, string path, string? owner, out TValue? value)
+    public static bool TryRead(ref DynamoDbReader reader, ReadOnlySpan<char> rest, string path, string? owner, out TValue? value, bool toEnd = true)
     {
         var dot = rest.IndexOf('.');
         var name = dot < 0 ? rest : rest[..dot];
@@ -37,11 +38,20 @@ internal static class AttributePath<TValue, TConverter>
             }
             else if (type == AttributeType.Map)
             {
-                found = TryRead(ref reader, rest[(dot + 1)..], path, owner, out value);
+                found = TryRead(ref reader, rest[(dot + 1)..], path, owner, out value, toEnd);
+            }
+            else if (!toEnd)
+            {
+                return false;
             }
             else
             {
                 reader.Json.Skip();
+            }
+
+            if (!toEnd)
+            {
+                return found;
             }
 
             reader.ReadEndAttribute();

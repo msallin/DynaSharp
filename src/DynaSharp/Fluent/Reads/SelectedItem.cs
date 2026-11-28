@@ -27,8 +27,7 @@ internal readonly struct SelectedItem<T1, TConverter1, T2, TConverter2> : IItemR
     public static (T1, T2) Read(ref DynamoDbReader reader, CommandState state)
     {
         SelectedItem.CheckType(reader, state);
-        var first = reader;
-        return (SelectedItem.Read<T1, TConverter1>(ref first, state, 0), SelectedItem.Read<T2, TConverter2>(ref reader, state, 1));
+        return (SelectedItem.Peek<T1, TConverter1>(reader, state, 0), SelectedItem.Read<T2, TConverter2>(ref reader, state, 1));
     }
 }
 
@@ -47,9 +46,7 @@ internal readonly struct SelectedItem<T1, TConverter1, T2, TConverter2, T3, TCon
     public static (T1, T2, T3) Read(ref DynamoDbReader reader, CommandState state)
     {
         SelectedItem.CheckType(reader, state);
-        var first = reader;
-        var second = reader;
-        return (SelectedItem.Read<T1, TConverter1>(ref first, state, 0), SelectedItem.Read<T2, TConverter2>(ref second, state, 1), SelectedItem.Read<T3, TConverter3>(ref reader, state, 2));
+        return (SelectedItem.Peek<T1, TConverter1>(reader, state, 0), SelectedItem.Peek<T2, TConverter2>(reader, state, 1), SelectedItem.Read<T3, TConverter3>(ref reader, state, 2));
     }
 }
 
@@ -71,13 +68,10 @@ internal readonly struct SelectedItem<T1, TConverter1, T2, TConverter2, T3, TCon
     public static (T1, T2, T3, T4) Read(ref DynamoDbReader reader, CommandState state)
     {
         SelectedItem.CheckType(reader, state);
-        var first = reader;
-        var second = reader;
-        var third = reader;
         return (
-            SelectedItem.Read<T1, TConverter1>(ref first, state, 0),
-            SelectedItem.Read<T2, TConverter2>(ref second, state, 1),
-            SelectedItem.Read<T3, TConverter3>(ref third, state, 2),
+            SelectedItem.Peek<T1, TConverter1>(reader, state, 0),
+            SelectedItem.Peek<T2, TConverter2>(reader, state, 1),
+            SelectedItem.Peek<T3, TConverter3>(reader, state, 2),
             SelectedItem.Read<T4, TConverter4>(ref reader, state, 3));
     }
 }
@@ -91,7 +85,7 @@ internal readonly struct SelectedItem<T1, TConverter1, T2, TConverter2, T3, TCon
 /// An item of another type fails as a read of the entity does, by the same call. A filter has kept such items out of a <c>Scan</c> and of nearly every <c>Query</c>, so the read looks only where
 /// <see cref="ReadOptions.ChecksDiscriminator"/> says, and that takes a walk of the item of its own: JSON has no order of attributes, the reader goes one way, and a reader is a struct, so the copy is the walk.
 /// </para>
-/// <para>For the same reason a read of several attributes walks a copy of the item for each of them but the last, which takes the reader to the end of the item.</para>
+/// <para>For the same reason a read of several attributes walks a copy of the item for each of them but the last, up to the attribute, and the last takes the reader to the end of the item.</para>
 /// </remarks>
 internal static class SelectedItem
 {
@@ -117,10 +111,26 @@ internal static class SelectedItem
     /// <exception cref="DynamoDbMappingException">The attribute is missing and the converter has no answer for that, or its value cannot be read.</exception>
     public static TValue Read<TValue, TConverter>(ref DynamoDbReader reader, CommandState state, int position)
         where TConverter : IDynamoDbConverter<TValue>
+        => Read<TValue, TConverter>(ref reader, state, position, toEnd: true);
+
+    /// <summary>Reads one of the selected attributes of an item from a copy of the reader, which stops at the attribute.</summary>
+    /// <typeparam name="TValue">The type of the attribute.</typeparam>
+    /// <typeparam name="TConverter">The converter.</typeparam>
+    /// <param name="item">A copy of the reader, positioned after the opening brace of the item.</param>
+    /// <param name="state">The state of the read.</param>
+    /// <param name="position">Which of the selected attributes, 0 for the first.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="DynamoDbMappingException">The attribute is missing and the converter has no answer for that, or its value cannot be read.</exception>
+    public static TValue Peek<TValue, TConverter>(DynamoDbReader item, CommandState state, int position)
+        where TConverter : IDynamoDbConverter<TValue>
+        => Read<TValue, TConverter>(ref item, state, position, toEnd: false);
+
+    private static TValue Read<TValue, TConverter>(ref DynamoDbReader reader, CommandState state, int position, bool toEnd)
+        where TConverter : IDynamoDbConverter<TValue>
     {
         var path = state.SelectedPath(position);
         var entity = state.Table.ReadTypeName;
-        if (AttributePath<TValue, TConverter>.TryRead(ref reader, path, path, entity, out var value))
+        if (AttributePath<TValue, TConverter>.TryRead(ref reader, path, path, entity, out var value, toEnd))
         {
             return value!;
         }
