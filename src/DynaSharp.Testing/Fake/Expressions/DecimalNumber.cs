@@ -83,7 +83,7 @@ internal readonly struct DecimalNumber : IEquatable<DecimalNumber>, IComparable<
     public static DecimalNumber Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        Span<char> buffer = text.Length <= StackDigits ? stackalloc char[StackDigits] : new char[text.Length];
+        var buffer = text.Length <= StackDigits ? stackalloc char[StackDigits] : new char[text.Length];
         if (!TryParseParts(text, buffer, out var count, out var exponent))
         {
             throw FakeError.Validation($"The parameter cannot be converted to a numeric value: {text}");
@@ -107,7 +107,7 @@ internal readonly struct DecimalNumber : IEquatable<DecimalNumber>, IComparable<
         }
 
         var digits = buffer[..count];
-        BigInteger coefficient = count <= 18
+        var coefficient = count <= 18
             ? long.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture)
             : BigInteger.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
         return Checked(text[0] == '-' ? -coefficient : coefficient, exponent, count);

@@ -68,7 +68,11 @@ public sealed partial class StubResponse
     /// <summary>Gets the response body, normally a JSON document. Defaults to an empty JSON object. Can be any text to simulate a broken response, for example the HTML of a proxy.</summary>
     public string Body
     {
-        get => _body ?? (_utf8 is { } utf8 ? _body = Encoding.UTF8.GetString(utf8.Span) : null!);
+        get
+        {
+            return _body ?? (_utf8 is { } utf8 ? _body = Encoding.UTF8.GetString(utf8.Span) : null!);
+        }
+
         init
         {
             _body = value;
@@ -461,6 +465,14 @@ public sealed partial class StubResponse
         return operation == ListTablesOperation.Name ? $"{nameof(StubResponse)}.{nameof(TablesListed)} for a ListTables" : null;
     }
 
+    /// <summary>Creates a response whose body is UTF-8 already, as the fake answers.</summary>
+    /// <param name="statusCode">The HTTP status code.</param>
+    /// <param name="body">The body, which must not change.</param>
+    /// <param name="headers">Additional response headers, or <see langword="null"/>.</param>
+    /// <returns>The response.</returns>
+    internal static StubResponse FromUtf8(HttpStatusCode statusCode, ReadOnlyMemory<byte> body, IReadOnlyDictionary<string, string>? headers) =>
+        new(statusCode, body, headers);
+
     /// <summary>Tells whether this response, which has <see cref="Operations"/>, answers a request of the operation.</summary>
     /// <param name="operation">The operation of the request, or <see langword="null"/> for a request without <c>X-Amz-Target</c>.</param>
     /// <returns><see langword="true"/> if the response names this operation.</returns>
@@ -485,14 +497,6 @@ public sealed partial class StubResponse
         [var only] => only,
         _ => string.Join(", ", Operations.Take(Operations.Count - 1)) + " or " + Operations[^1],
     };
-
-    /// <summary>Creates a response whose body is UTF-8 already, as the fake answers.</summary>
-    /// <param name="statusCode">The HTTP status code.</param>
-    /// <param name="body">The body, which must not change.</param>
-    /// <param name="headers">Additional response headers, or <see langword="null"/>.</param>
-    /// <returns>The response.</returns>
-    internal static StubResponse FromUtf8(HttpStatusCode statusCode, ReadOnlyMemory<byte> body, IReadOnlyDictionary<string, string>? headers) =>
-        new(statusCode, body, headers);
 
     internal HttpResponseMessage CreateMessage()
     {

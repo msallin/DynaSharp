@@ -11,6 +11,13 @@ public sealed class DecimalNumberTests
     private const string Overflow = "Number overflow. Attempting to store a number with magnitude larger than supported range";
     private const string Underflow = "Number underflow. Attempting to store a number with magnitude smaller than supported range";
 
+    // Canonical texts, which Compare orders as text, and others, which it parses: every pair must order as the values do.
+    private static readonly string[] Texts =
+    [
+        "0", "5", "-5", "0.5", "-0.5", "0.05", "1.25", "1.5", "15", "150", "-150", "-1.25", "123.456", "123.4567", "99999999999999999999", "100000000000000000000",
+        "-0", "1.50", "01", ".5", "5.", "+5", "1e2", "-0.050", "1.",
+    ];
+
     [Test]
     [Arguments("0", "0")]
     [Arguments("-0", "0")]
@@ -323,13 +330,6 @@ public sealed class DecimalNumberTests
         await Assert.That(zero).IsEqualTo(DecimalNumber.Parse("-0.0"));
     }
 
-    // Canonical texts, which Compare orders as text, and others, which it parses: every pair must order as the values do.
-    private static readonly string[] Texts =
-    [
-        "0", "5", "-5", "0.5", "-0.5", "0.05", "1.25", "1.5", "15", "150", "-150", "-1.25", "123.456", "123.4567", "99999999999999999999", "100000000000000000000",
-        "-0", "1.50", "01", ".5", "5.", "+5", "1e2", "-0.050", "1.",
-    ];
-
     [Test]
     public async Task Compare_EveryPair_OrdersAsTheValues()
     {
@@ -353,14 +353,16 @@ public sealed class DecimalNumberTests
     }
 
     [Test]
-    public async Task Compare_TextThatIsNoNumber_IsAValidationException()
+    [Arguments("x")]
+    [Arguments("")]
+    public async Task Compare_TextThatIsNoNumber_IsAValidationException(string text)
     {
         // Arrange
         // Act
-        var act = () => DecimalNumber.Compare("1", "x");
+        var act = () => DecimalNumber.Compare("1", text);
 
         // Assert
-        await Assert.That(act).Throws<FakeError>().WithMessage(NotANumber + "x", StringComparison.Ordinal);
+        await Assert.That(act).Throws<FakeError>().WithMessage(NotANumber + text, StringComparison.Ordinal);
     }
 
     [Test]

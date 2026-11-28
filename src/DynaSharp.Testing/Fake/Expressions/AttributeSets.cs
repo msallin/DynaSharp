@@ -1,6 +1,6 @@
 namespace DynaSharp.Testing.Fake;
 
-/// <summary>The elements of a set or a list as values, and a set made from values: what <c>contains</c>, <c>ADD</c> and <c>DELETE</c> work on.</summary>
+/// <summary>The elements of a set as values, and a set made from values: what <c>ADD</c> and <c>DELETE</c> work on.</summary>
 internal static class AttributeSets
 {
     /// <summary>Tells whether a type is one of the three sets.</summary>
@@ -8,15 +8,14 @@ internal static class AttributeSets
     /// <returns><see langword="true"/> for SS, NS and BS.</returns>
     public static bool IsSet(AttributeType type) => type is AttributeType.StringSet or AttributeType.NumberSet or AttributeType.BinarySet;
 
-    /// <summary>Gets the elements of a set or a list.</summary>
-    /// <param name="value">A set or a list.</param>
-    /// <returns>The elements: strings of a string set, numbers of a number set, binaries of a binary set, the elements of a list.</returns>
+    /// <summary>Gets the elements of a set.</summary>
+    /// <param name="value">A set.</param>
+    /// <returns>The elements: strings of a string set, numbers of a number set, binaries of a binary set.</returns>
     public static IEnumerable<AttributeValue> Elements(AttributeValue value) => value.Type switch
     {
         AttributeType.StringSet => value.AsStringSet().Select(AttributeValue.FromString),
         AttributeType.NumberSet => value.AsNumberSet().Select(static number => AttributeValue.FromNumber(number)),
-        AttributeType.BinarySet => value.AsBinarySet().Select(static element => AttributeValue.FromBinary(element.Span)),
-        _ => value.AsList(),
+        _ => value.AsBinarySet().Select(static element => AttributeValue.FromBinary(element.Span)),
     };
 
     /// <summary>Makes a set of the elements, in the order DynamoDB answers with: strings by their UTF-8 bytes, binaries by unsigned bytes, numbers by value.</summary>
