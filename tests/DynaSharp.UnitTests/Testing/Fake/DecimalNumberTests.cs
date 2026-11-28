@@ -115,6 +115,19 @@ public sealed class DecimalNumberTests
     }
 
     [Test]
+    public async Task Parse_TextLongerThanTheStackBuffer_RoundTrips()
+    {
+        // Arrange
+        var text = "0." + new string('0', 129) + "1";
+
+        // Act
+        var number = DecimalNumber.Parse(text);
+
+        // Assert
+        await Assert.That(number.ToString()).IsEqualTo(text);
+    }
+
+    [Test]
     public async Task Parse_TrailingZerosOf39Digits_KeepsOneSignificantDigit()
     {
         // Arrange
@@ -308,5 +321,58 @@ public sealed class DecimalNumberTests
 
         // Assert
         await Assert.That(zero).IsEqualTo(DecimalNumber.Parse("-0.0"));
+    }
+
+    // Canonical texts, which Compare orders as text, and others, which it parses: every pair must order as the values do.
+    private static readonly string[] Texts =
+    [
+        "0", "5", "-5", "0.5", "-0.5", "0.05", "1.25", "1.5", "15", "150", "-150", "-1.25", "123.456", "123.4567", "99999999999999999999", "100000000000000000000",
+        "-0", "1.50", "01", ".5", "5.", "+5", "1e2", "-0.050", "1.",
+    ];
+
+    [Test]
+    public async Task Compare_EveryPair_OrdersAsTheValues()
+    {
+        // Arrange
+        var wrong = new List<string>();
+
+        // Act
+        foreach (var left in Texts)
+        {
+            foreach (var right in Texts)
+            {
+                if (Math.Sign(DecimalNumber.Compare(left, right)) != Math.Sign(DecimalNumber.Parse(left).CompareTo(DecimalNumber.Parse(right))))
+                {
+                    wrong.Add(left + " " + right);
+                }
+            }
+        }
+
+        // Assert
+        await Assert.That(wrong).IsEmpty();
+    }
+
+    [Test]
+    public async Task Compare_TextThatIsNoNumber_IsAValidationException()
+    {
+        // Arrange
+        // Act
+        var act = () => DecimalNumber.Compare("1", "x");
+
+        // Assert
+        await Assert.That(act).Throws<FakeError>().WithMessage(NotANumber + "x", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task SignificantDigitsOf_EveryText_CountsAsTheParsedNumber()
+    {
+        // Arrange
+        string[] texts = [.. Texts, "12500", "0.00123", "-102.0304", "1E-130", "9.9999999999999999999999999999999999999E+125"];
+
+        // Act
+        var wrong = texts.Where(text => DecimalNumber.SignificantDigitsOf(text) != DecimalNumber.Parse(text).SignificantDigits).ToList();
+
+        // Assert
+        await Assert.That(wrong).IsEmpty();
     }
 }

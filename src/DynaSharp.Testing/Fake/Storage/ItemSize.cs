@@ -18,7 +18,7 @@ internal static class ItemSize
     /// <summary>Measures an item.</summary>
     /// <param name="item">The item.</param>
     /// <returns>The size in bytes.</returns>
-    public static long Of(IReadOnlyDictionary<string, AttributeValue> item)
+    public static long Of(Item item)
     {
         long size = 0;
         foreach (var (name, value) in item)
@@ -32,18 +32,59 @@ internal static class ItemSize
     /// <summary>Measures a value without a name, such as the value of a key.</summary>
     /// <param name="value">The value.</param>
     /// <returns>The size in bytes.</returns>
-    public static long Of(AttributeValue value) => value.Type switch
+    public static long Of(AttributeValue value)
     {
-        AttributeType.String => Encoding.UTF8.GetByteCount(value.AsString()),
-        AttributeType.Number => OfNumber(value.AsNumber()),
-        AttributeType.Binary => value.AsBinary().Length,
-        AttributeType.List => 3 + value.AsList().Sum(static element => 1 + Of(element)),
-        AttributeType.Map => 3 + value.AsMap().Sum(static entry => 1 + Encoding.UTF8.GetByteCount(entry.Key) + Of(entry.Value)),
-        AttributeType.StringSet => value.AsStringSet().Sum(static element => (long)Encoding.UTF8.GetByteCount(element)),
-        AttributeType.NumberSet => value.AsNumberSet().Sum(OfNumber),
-        AttributeType.BinarySet => value.AsBinarySet().Sum(static element => (long)element.Length),
-        _ => 1,
-    };
+        switch (value.Type)
+        {
+            case AttributeType.String:
+                return Encoding.UTF8.GetByteCount(value.AsString());
+            case AttributeType.Number:
+                return OfNumber(value.AsNumber());
+            case AttributeType.Binary:
+                return value.AsBinary().Length;
+            case AttributeType.List:
+                var list = value.AsList();
+                long listSize = 3;
+                for (var i = 0; i < list.Count; i++)
+                {
+                    listSize += 1 + Of(list[i]);
+                }
 
-    private static long OfNumber(string text) => ((DecimalNumber.Parse(text).SignificantDigits + 1) / 2) + 1;
+                return listSize;
+            case AttributeType.Map:
+                return 3 + OfEntries((Item)value.AsMap());
+            case AttributeType.StringSet:
+                return SumOf(value.AsStringSet(), static element => Encoding.UTF8.GetByteCount(element));
+            case AttributeType.NumberSet:
+                return SumOf(value.AsNumberSet(), OfNumber);
+            case AttributeType.BinarySet:
+                return SumOf(value.AsBinarySet(), static element => element.Length);
+            default:
+                return 1;
+        }
+    }
+
+    private static long OfEntries(Item map)
+    {
+        long size = 0;
+        foreach (var (name, element) in map)
+        {
+            size += 1 + Encoding.UTF8.GetByteCount(name) + Of(element);
+        }
+
+        return size;
+    }
+
+    private static long SumOf<T>(IReadOnlyList<T> elements, Func<T, long> measure)
+    {
+        long size = 0;
+        for (var i = 0; i < elements.Count; i++)
+        {
+            size += measure(elements[i]);
+        }
+
+        return size;
+    }
+
+    private static long OfNumber(string text) => ((DecimalNumber.SignificantDigitsOf(text) + 1) / 2) + 1;
 }
