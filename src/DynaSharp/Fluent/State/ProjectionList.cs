@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 using DynaSharp.Serialization;
@@ -107,21 +108,30 @@ internal readonly ref struct ProjectionList
             return null;
         }
 
-        var paths = new StringBuilder();
-        while (true)
+        // The text takes a character per byte, and a name no more characters than its bytes in the map: neither UTF-8 nor an escape is shorter than what it stands for.
+        var paths = ArrayPool<char>.Shared.Rent(rest.Length + _placeholders.NamesLength);
+        try
         {
-            var hash = rest.IndexOf((byte)'#');
-            if (hash < 0)
+            var length = 0;
+            while (true)
             {
-                return paths.Append(Encoding.ASCII.GetString(rest)).ToString();
-            }
+                var hash = rest.IndexOf((byte)'#');
+                length += Encoding.ASCII.GetChars(hash < 0 ? rest : rest[..hash], paths.AsSpan(length));
+                if (hash < 0)
+                {
+                    return new string(paths, 0, length);
+                }
 
-            paths.Append(Encoding.ASCII.GetString(rest[..hash]));
-            rest = rest[(hash + "#n"u8.Length)..];
-            var digits = rest.IndexOfAnyExceptInRange((byte)'0', (byte)'9');
-            digits = digits < 0 ? rest.Length : digits;
-            paths.Append(_placeholders.NameAt(int.Parse(rest[..digits], CultureInfo.InvariantCulture)));
-            rest = rest[digits..];
+                rest = rest[(hash + "#n"u8.Length)..];
+                var digits = rest.IndexOfAnyExceptInRange((byte)'0', (byte)'9');
+                digits = digits < 0 ? rest.Length : digits;
+                length += _placeholders.CopyNameTo(int.Parse(rest[..digits], CultureInfo.InvariantCulture), paths.AsSpan(length));
+                rest = rest[digits..];
+            }
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(paths);
         }
     }
 

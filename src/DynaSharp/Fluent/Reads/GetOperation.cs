@@ -21,5 +21,5 @@ internal readonly struct GetOperation<T> : ICommandOperation<GetResult<T>>
     }
 
     public static void SetActivityTags(Activity activity, CommandState state) =>
-        ReadTags.SetProjection(activity, state.Read.ConsistentRead, state.Expressions.Projection.Resolve());
+        ReadTags.SetProjection(activity, state.Read.ConsistentRead, state.ResolvedProjection);
 }

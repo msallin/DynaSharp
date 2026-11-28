@@ -171,15 +171,19 @@ internal struct PlaceholderMaps
     /// <returns>The number of its placeholder, or -1 if the name has none.</returns>
     public readonly int IndexOfName(ReadOnlySpan<byte> encoded) => Find(_nameSlices, _nameCount, _names.WrittenSpan, encoded);
 
-    /// <summary>Gets the name of a placeholder.</summary>
+    /// <summary>Gets the number of bytes the names take in the map, which is at least the number of characters of any of them.</summary>
+    public readonly int NamesLength => _names.WrittenCount;
+
+    /// <summary>Writes the name of a placeholder, unescaped.</summary>
     /// <param name="index">The number of the placeholder.</param>
-    /// <returns>The attribute name, unescaped.</returns>
-    public readonly string NameAt(int index)
+    /// <param name="destination">Where the name goes, room for <see cref="NamesLength"/> characters at least.</param>
+    /// <returns>The number of characters written.</returns>
+    public readonly int CopyNameTo(int index, Span<char> destination)
     {
         // The slice sits between its quotes, so it is a JSON string that a reader can unescape.
         var reader = new Utf8JsonReader(QuotedNameAt(index));
         reader.Read();
-        return reader.GetString()!;
+        return reader.CopyString(destination);
     }
 
     /// <summary>Gets the name of a placeholder as the map holds it.</summary>

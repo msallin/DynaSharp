@@ -73,6 +73,7 @@ internal sealed class CommandState
     private ActionList? _actions;
     private KeyInputChanges? _keyInputs;
     private HeldKey? _keyHolder;
+    private string? _resolvedProjection;
     private WriteState _write;
     private ReadOptions _read;
     private int _version;
@@ -175,6 +176,12 @@ internal sealed class CommandState
 
     /// <summary>Gets or sets the attribute that the response of a write is read for, when one attribute is all a command returns.</summary>
     public string? ReturnPath { get; set; }
+
+    /// <summary>
+    /// Gets the projection with its names in place of the placeholders, for the span of a read, see <see cref="ProjectionList.Resolve"/>. A read that goes on for pages
+    /// has the same projection on each, so it is written once.
+    /// </summary>
+    public string? ResolvedProjection => _resolvedProjection ??= Expressions.Projection.Resolve();
 
     /// <summary>
     /// Gets or sets the capacity of the response, for the span and the metric. It stays here, not in the result, because the result of a
@@ -579,6 +586,7 @@ internal sealed class CommandState
         ReturnCapacity = default;
         ReturnMetrics = default;
         ReturnPath = null;
+        _resolvedProjection = null;
         Array.Clear(_selectedPaths);
         ResponseCapacity = null;
         ItemKeys = null;

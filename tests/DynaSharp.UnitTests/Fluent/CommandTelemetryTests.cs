@@ -276,6 +276,23 @@ public sealed class CommandTelemetryTests
     }
 
     [Test]
+    public async Task ItemsAsync_QueryOfTwoPages_TagsEachWithTheProjectionAsItWasGiven()
+    {
+        // Arrange
+        var table = TestClient.UniqueTable();
+        using var capture = new ActivityCapture();
+        var sent = 0;
+        using var handler = new StubHandler(_ => Interlocked.Increment(ref sent) == 1 ? PageJson.More("b") : PageJson.Last("c"));
+        using var client = TestClient.Create(handler);
+
+        // Act
+        await client.Table(table, "pk", "sk").Query("a").Project("größe", "a\"b.c[1]").ItemsAsync().ToListAsync();
+
+        // Assert
+        await Assert.That(string.Join("|", capture.All.Select(static activity => activity.GetTagItem("aws.dynamodb.projection")))).IsEqualTo("größe, a\"b.c[1]|größe, a\"b.c[1]");
+    }
+
+    [Test]
     public async Task ItemsAsync_Query_NoTagCarriesAKeyAValueOrAnExpression()
     {
         // Arrange
