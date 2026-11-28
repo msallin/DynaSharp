@@ -25,6 +25,9 @@ internal sealed class DeclaredTableAnalyzer : DiagnosticAnalyzer
         ["DynaSharp.Testing.StubResponse"] = ["Table"],
     };
 
+    // Every name of Members, which most calls are not, so that they leave before their type is looked at.
+    private static readonly HashSet<string> MemberNames = [.. Members.Values.SelectMany(static names => names)];
+
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Descriptors.NoDeclaredTable];
 
@@ -39,8 +42,7 @@ internal sealed class DeclaredTableAnalyzer : DiagnosticAnalyzer
     private static void Analyze(OperationAnalysisContext context)
     {
         var method = ((IInvocationOperation)context.Operation).TargetMethod;
-        if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is not INamedTypeSymbol entity
-            || !Members.TryGetValue(method.ContainingType.ToDisplayString(), out var names) || !names.Contains(method.Name)
+        if (method.TypeArguments.Length != 1 || !MemberNames.Contains(method.Name) || method.TypeArguments[0] is not INamedTypeSymbol entity || !OpensDeclaredTable(method)
             || method.Parameters.Any(static parameter => parameter.Type.SpecialType == SpecialType.System_String)
             || AttributeReader.Find(entity, WellKnownNames.EntityAttribute) is null || TableNames.Of(entity) is not null)
         {
@@ -49,5 +51,18 @@ internal sealed class DeclaredTableAnalyzer : DiagnosticAnalyzer
 
         var syntax = context.Operation.Syntax is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } ? access.Name : context.Operation.Syntax;
         context.ReportDiagnostic(Diagnostic.Create(Descriptors.NoDeclaredTable, syntax.GetLocation(), entity.Name, method.Name));
+    }
+
+    private static bool OpensDeclaredTable(IMethodSymbol method)
+    {
+        foreach (var pair in Members)
+        {
+            if (AttributeReader.IsNamed(method.ContainingType, pair.Key))
+            {
+                return pair.Value.Contains(method.Name);
+            }
+        }
+
+        return false;
     }
 }

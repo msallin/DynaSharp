@@ -61,6 +61,7 @@ public sealed class DeclaredTableAnalyzerTests
     [Arguments("_ = client.Table(\"orders\", \"pk\");")]
     [Arguments("_ = client.TransactWrite();")]
     [Arguments("_ = Item.From(order);")]
+    [Arguments("_ = Get<Order>(); static int Get<T>() => 0;")]
     public async Task Analyze_DeclaredTableOrExplicitName_ReportsNothing(string statement)
     {
         // Arrange
