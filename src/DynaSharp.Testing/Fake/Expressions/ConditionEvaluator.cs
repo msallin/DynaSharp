@@ -27,7 +27,7 @@ internal static class ConditionEvaluator
         ConditionNode.Not not => !Evaluate(not.Inner, item),
         ConditionNode.Compare compare => Compare(compare.Comparator, Value(compare.Left, item), Value(compare.Right, item)),
         ConditionNode.Between between => Between(Value(between.Value, item), Value(between.Lower, item), Value(between.Upper, item)),
-        ConditionNode.In @in => In(Value(@in.Value, item), @in.Candidates.Select(candidate => Value(candidate, item))),
+        ConditionNode.In @in => In(Value(@in.Value, item), @in.Candidates, item),
         _ => Function((ConditionNode.Function)node, item),
     };
 
@@ -61,10 +61,23 @@ internal static class ConditionEvaluator
             return measured.AsMap().Count;
         }
 
-        return IsCollection(measured.Type) ? AttributeSets.Elements(measured).Count() : null;
-    }
+        if (measured.Type == AttributeType.List)
+        {
+            return measured.AsList().Count;
+        }
 
-    private static bool IsCollection(AttributeType type) => type == AttributeType.List || AttributeSets.IsSet(type);
+        if (measured.Type == AttributeType.StringSet)
+        {
+            return measured.AsStringSet().Count;
+        }
+
+        if (measured.Type == AttributeType.NumberSet)
+        {
+            return measured.AsNumberSet().Count;
+        }
+
+        return measured.Type == AttributeType.BinarySet ? measured.AsBinarySet().Count : null;
+    }
 
     private static bool Compare(Comparator comparator, AttributeValue? left, AttributeValue? right)
     {
@@ -92,8 +105,23 @@ internal static class ConditionEvaluator
         && AttributeComparer.TryCompare(x, low, out var fromLow) && fromLow >= 0
         && AttributeComparer.TryCompare(x, high, out var toHigh) && toHigh <= 0;
 
-    private static bool In(AttributeValue? value, IEnumerable<AttributeValue?> candidates) =>
-        value is { } x && candidates.Any(candidate => candidate is { } y && AttributeComparer.AreEqual(x, y));
+    private static bool In(AttributeValue? value, IReadOnlyList<Operand> candidates, Item? item)
+    {
+        if (value is not { } x)
+        {
+            return false;
+        }
+
+        foreach (var candidate in candidates)
+        {
+            if (Value(candidate, item) is { } y && AttributeComparer.AreEqual(x, y))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool Function(ConditionNode.Function function, Item? item)
     {
@@ -139,6 +167,49 @@ internal static class ConditionEvaluator
             return operand.Type == AttributeType.Binary && value.AsBinary().Span.IndexOf(operand.AsBinary().Span) >= 0;
         }
 
-        return IsCollection(value.Type) && AttributeSets.Elements(value).Any(element => AttributeComparer.AreEqual(element, operand));
+        if (value.Type == AttributeType.List)
+        {
+            return ListContains(value.AsList(), operand);
+        }
+
+        // An element of a set equals the operand where the operand has the type of the elements, as AttributeComparer.AreEqual sees it.
+        if (value.Type == AttributeType.StringSet)
+        {
+            return operand.Type == AttributeType.String && Contains(value.AsStringSet(), operand.AsString(), static (element, wanted) => string.Equals(element, wanted, StringComparison.Ordinal));
+        }
+
+        if (value.Type == AttributeType.NumberSet)
+        {
+            return operand.Type == AttributeType.Number && Contains(value.AsNumberSet(), operand.AsNumber(), static (element, wanted) => DecimalNumber.Compare(element, wanted) == 0);
+        }
+
+        return value.Type == AttributeType.BinarySet && operand.Type == AttributeType.Binary
+            && Contains(value.AsBinarySet(), operand.AsBinary(), static (element, wanted) => element.Span.SequenceEqual(wanted.Span));
+    }
+
+    private static bool ListContains(IReadOnlyList<AttributeValue> list, AttributeValue operand)
+    {
+        foreach (var element in list)
+        {
+            if (AttributeComparer.AreEqual(element, operand))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Contains<T>(IReadOnlyList<T> set, T wanted, Func<T, T, bool> equal)
+    {
+        for (var i = 0; i < set.Count; i++)
+        {
+            if (equal(set[i], wanted))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
