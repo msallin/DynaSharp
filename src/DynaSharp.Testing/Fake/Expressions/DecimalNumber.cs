@@ -118,7 +118,7 @@ internal readonly struct DecimalNumber : IEquatable<DecimalNumber>, IComparable<
     /// <param name="x">The first number.</param>
     /// <param name="y">The second number.</param>
     /// <returns>Less than zero, zero or more than zero.</returns>
-    /// <exception cref="FakeError">A <c>ValidationException</c>: a text that is not canonical is no number DynamoDB takes, see <see cref="Parse"/>.</exception>
+    /// <exception cref="FakeError">A <c>ValidationException</c>: a text that is not canonical is parsed, see <see cref="Parse"/>. A canonical text is taken as it is, its range unchecked: it was parsed when it came in.</exception>
     public static int Compare(string x, string y)
     {
         if (string.Equals(x, y, StringComparison.Ordinal))
@@ -147,7 +147,7 @@ internal readonly struct DecimalNumber : IEquatable<DecimalNumber>, IComparable<
     /// <summary>Counts the significant digits of a number given as text, as <see cref="SignificantDigits"/> does.</summary>
     /// <param name="text">The number.</param>
     /// <returns>The number of significant digits, 1 for zero.</returns>
-    /// <exception cref="FakeError">A <c>ValidationException</c>: a text that is not canonical is no number DynamoDB takes, see <see cref="Parse"/>.</exception>
+    /// <exception cref="FakeError">A <c>ValidationException</c>: a text that is not canonical is parsed, see <see cref="Parse"/>. A canonical text is taken as it is, its range unchecked: it was parsed when it came in.</exception>
     public static int SignificantDigitsOf(string text)
     {
         if (!IsCanonical(text, out _, out _))
