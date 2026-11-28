@@ -29,12 +29,6 @@ internal readonly record struct CredentialsOutcome
 
     public static CredentialsOutcome Broken(string reason) => new(CredentialsOutcomeKind.Broken, null, reason);
 
-    /// <summary>Gets the credentials for a caller to which having none is an error: a provider used on its own, or the default chain at a broken source.</summary>
-    /// <param name="source">Names the source in the message, for example <c>shared AWS files</c>.</param>
-    /// <returns>The credentials.</returns>
-    /// <exception cref="CredentialsUnavailableException">The source has none. The message gives the reason.</exception>
-    public AwsCredentials GetCredentials(string source) => Credentials ?? throw NoCredentials(source);
-
     /// <summary>Gets the credentials of an outcome that may still be pending, as <see cref="GetCredentials"/> does, without awaiting one that is complete.</summary>
     /// <param name="pending">The outcome, for example of <see cref="RefreshingCredentialsCache.GetAsync"/>.</param>
     /// <param name="source">Names the source in the message.</param>
@@ -51,6 +45,12 @@ internal readonly record struct CredentialsOutcome
             ? new ValueTask<AwsCredentials>(credentials)
             : ValueTask.FromException<AwsCredentials>(outcome.NoCredentials(source));
     }
+
+    /// <summary>Gets the credentials for a caller to which having none is an error: a provider used on its own, or the default chain at a broken source.</summary>
+    /// <param name="source">Names the source in the message, for example <c>shared AWS files</c>.</param>
+    /// <returns>The credentials.</returns>
+    /// <exception cref="CredentialsUnavailableException">The source has none. The message gives the reason.</exception>
+    public AwsCredentials GetCredentials(string source) => Credentials ?? throw NoCredentials(source);
 
     private static async ValueTask<AwsCredentials> AwaitCredentialsAsync(ValueTask<CredentialsOutcome> pending, string source) =>
         (await pending.ConfigureAwait(false)).GetCredentials(source);

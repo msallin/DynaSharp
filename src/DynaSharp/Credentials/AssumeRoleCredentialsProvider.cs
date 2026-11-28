@@ -159,6 +159,18 @@ public sealed class AssumeRoleCredentialsProvider : IRefreshableCredentialsProvi
         _ => code,
     };
 
+    private static AwsRegion? TryResolveRegion(SharedSettings shared)
+    {
+        try
+        {
+            return Sts.ResolveRegion(shared);
+        }
+        catch (CredentialsUnavailableException)
+        {
+            return null;
+        }
+    }
+
     // Input:  role arn:aws:iam::123456789012:role/r, session s, duration 3600, external id x
     // Result: Action=AssumeRole&Version=2011-06-15&RoleArn=arn%3Aaws%3Aiam%3A%3A123456789012%3Arole%2Fr&RoleSessionName=s&DurationSeconds=3600&ExternalId=x
     // The members follow the order of the shape in botocore's model, as botocore's serializer writes them.
@@ -193,18 +205,6 @@ public sealed class AssumeRoleCredentialsProvider : IRefreshableCredentialsProvi
         }
 
         return (endpoint, (region ?? _settings.Region ?? TryResolveRegion(shared))?.Name ?? "us-east-1", note);
-    }
-
-    private static AwsRegion? TryResolveRegion(SharedSettings shared)
-    {
-        try
-        {
-            return Sts.ResolveRegion(shared);
-        }
-        catch (CredentialsUnavailableException)
-        {
-            return null;
-        }
     }
 
     private async ValueTask<AwsCredentials> GetSourceCredentialsAsync()

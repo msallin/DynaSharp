@@ -63,9 +63,10 @@ public sealed class CredentialsOutcomeTests
 
         // Act
         var pending = CredentialsOutcome.GetCredentialsAsync(ValueTask.FromResult(CredentialsOutcome.Found(credentials)), "test source");
+        var completed = pending.IsCompletedSuccessfully;
 
         // Assert
-        await Assert.That((pending.IsCompletedSuccessfully, ReferenceEquals(pending.Result, credentials))).IsEqualTo((true, true));
+        await Assert.That((completed, ReferenceEquals(await pending, credentials))).IsEqualTo((true, true));
     }
 
     [Test]

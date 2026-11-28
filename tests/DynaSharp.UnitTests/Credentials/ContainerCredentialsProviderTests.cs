@@ -65,7 +65,13 @@ public sealed class ContainerCredentialsProviderTests
         var time = new ManualTimeProvider();
         using var handler = new StubHandler(_ => StubResponse.Json(ContainerJson(time.GetUtcNow().AddHours(6))));
         var reads = 0;
-        var provider = Create(handler, name => { reads++; return EcsEnvironment(name); }, time);
+        string? Counted(string name)
+        {
+            reads++;
+            return EcsEnvironment(name);
+        }
+
+        var provider = Create(handler, Counted, time);
         await provider.GetCredentialsAsync(CancellationToken.None);
         reads = 0;
 
