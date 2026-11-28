@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -18,11 +20,15 @@ internal static class CommandFlow
         static _ => true,
         IsOutArgument);
 
+    // What a rule finds is the same for every reference to one variable of a graph, and an analyzer asks it for each of them.
+    private static readonly ConditionalWeakTable<ControlFlowGraph, Findings> FindingsOf = new();
+
     /// <summary>Whether a read of a local comes after a boundary it cannot cross.</summary>
     /// <param name="graph">The graph of the whole member, which holds the graphs of its lambdas and local functions.</param>
     /// <param name="reference">The reference.</param>
     /// <returns>Whether the compiler would have to preserve the local for this reference.</returns>
-    public static bool ReadsAcrossBoundary(ControlFlowGraph graph, ILocalReferenceOperation reference) => Finds(graph, reference, reference.Local, Boundary);
+    public static bool ReadsAcrossBoundary(ControlFlowGraph graph, ILocalReferenceOperation reference) =>
+        Finds(FindingsOf.GetOrCreateValue(graph).Boundary, graph, reference, reference.Local, Boundary);
 
     /// <summary>Whether a call on a command comes after another one on some path, with no write of the variable between them.</summary>
     /// <param name="graph">The graph of the whole member, which holds the graphs of its lambdas and local functions.</param>
@@ -32,11 +38,30 @@ internal static class CommandFlow
     /// <returns>Whether an earlier call has used the command up by here.</returns>
     public static bool IsUsedAgain(ControlFlowGraph graph, IOperation reference, ISymbol variable, SemanticModel model)
     {
+        var findings = FindingsOf.GetOrCreateValue(graph).Reuse;
+        if (findings.TryGetValue(variable, out var reads))
+        {
+            return reads.Contains(reference.Syntax);
+        }
+
+        // The fixed point visits a reference once for each round, and the answer of the semantic model stays the same.
+        var calls = new Dictionary<IOperation, bool>();
+        bool IsCallOnce(IOperation operation)
+        {
+            if (!calls.TryGetValue(operation, out var isCall))
+            {
+                isCall = IsCall(operation, model);
+                calls.Add(operation, isCall);
+            }
+
+            return isCall;
+        }
+
         var rule = new Rule(
-            operation => IsReferenceTo(operation, variable) && IsCall(operation, model),
-            operation => IsCall(operation, model),
+            operation => IsReferenceTo(operation, variable) && IsCallOnce(operation),
+            IsCallOnce,
             static operation => IsOutArgument(operation) || IsRefArgument(operation));
-        return Finds(graph, reference, variable, rule);
+        return Finds(findings, graph, reference, variable, rule);
     }
 
     /// <summary>
@@ -72,10 +97,15 @@ internal static class CommandFlow
         _ => false,
     };
 
-    private static bool Finds(ControlFlowGraph graph, IOperation reference, ISymbol variable, Rule rule)
+    private static bool Finds(ConcurrentDictionary<ISymbol, HashSet<SyntaxNode>> findings, ControlFlowGraph graph, IOperation reference, ISymbol variable, Rule rule)
     {
-        var reads = new HashSet<SyntaxNode>();
-        Collect(graph, variable, rule, reads);
+        if (!findings.TryGetValue(variable, out var reads))
+        {
+            reads = [];
+            Collect(graph, variable, rule, reads);
+            reads = findings.GetOrAdd(variable, reads);
+        }
+
         return reads.Contains(reference.Syntax);
     }
 
@@ -275,4 +305,12 @@ internal static class CommandFlow
     /// <param name="Counts">Whether a reference to a stale variable is a finding.</param>
     /// <param name="Clears">Whether a reference to the variable writes it, as an assignment does.</param>
     private sealed record Rule(Func<IOperation, bool> Spoils, Func<IOperation, bool> Counts, Func<IOperation, bool> Clears);
+
+    /// <summary>The references each rule finds in one graph, by variable.</summary>
+    private sealed class Findings
+    {
+        public ConcurrentDictionary<ISymbol, HashSet<SyntaxNode>> Boundary { get; } = new(SymbolEqualityComparer.Default);
+
+        public ConcurrentDictionary<ISymbol, HashSet<SyntaxNode>> Reuse { get; } = new(SymbolEqualityComparer.Default);
+    }
 }
