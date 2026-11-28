@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using DynaSharp.Serialization;
 
 namespace DynaSharp.UnitTests.Serialization;
@@ -66,6 +67,78 @@ public sealed class WireJsonTests
 
         // Assert
         await Assert.That(plain).IsFalse();
+    }
+
+    [Test]
+    public async Task Render_InsideAnotherRender_KeepsBothApart()
+    {
+        // Arrange
+        var state = 0;
+
+        // Act
+        using var outer = WireJson.Render(ref state, static (Utf8JsonWriter json, ref int _) =>
+        {
+            var inner = 0;
+            using var rendered = WireJson.Render(ref inner, static (Utf8JsonWriter json, ref int _) => json.WriteStringValue("inner"));
+            json.WriteStartArray();
+            json.WriteRawValue(rendered.WrittenSpan);
+            json.WriteEndArray();
+        });
+
+        // Assert
+        await Assert.That(Encoding.UTF8.GetString(outer.WrittenSpan)).IsEqualTo("""["inner"]""");
+    }
+
+    [Test]
+    public async Task Render_AfterAWriteThatThrew_StartsFromNothing()
+    {
+        // Arrange (on one thread, which keeps the buffer of the failed render)
+        // Act
+        var json = RenderAfterFailure();
+
+        // Assert
+        await Assert.That(json).IsEqualTo("true");
+
+        static string RenderAfterFailure()
+        {
+            var state = 0;
+            try
+            {
+                using var failed = WireJson.Render(ref state, static (Utf8JsonWriter json, ref int _) =>
+                {
+                    json.WriteStartObject();
+                    json.WritePropertyName("unfinished");
+                    throw new InvalidOperationException("failed");
+                });
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            using var rendered = WireJson.Render(ref state, static (Utf8JsonWriter json, ref int _) => json.WriteBooleanValue(true));
+            return Encoding.UTF8.GetString(rendered.WrittenSpan);
+        }
+    }
+
+    [Test]
+    public async Task Render_Again_AllocatesNothing()
+    {
+        // Arrange
+        var state = 0;
+        Render(ref state);
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Render(ref state);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        await Assert.That(allocated).IsEqualTo(0);
+
+        static void Render(ref int state)
+        {
+            using var rendered = WireJson.Render(ref state, static (Utf8JsonWriter json, ref int _) => json.WriteNumberValue(42));
+        }
     }
 
     private static string Inside(string jsonString) => jsonString[1..^1];
