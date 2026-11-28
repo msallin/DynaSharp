@@ -119,6 +119,25 @@ public sealed class ProjectionListTests
     }
 
     [Test]
+    public async Task Resolve_LongNameInManyPaths_PutsItBackEachTime()
+    {
+        // Arrange
+        using var parts = new Parts();
+        var paths = new string[11];
+        for (var i = 0; i < paths.Length; i++)
+        {
+            paths[i] = $"xxxxxxxxxxxxxxxxxxx.{(char)('a' + i)}";
+        }
+
+        // Act
+        parts.List.Add(paths);
+        var resolved = parts.List.Resolve();
+
+        // Assert
+        await Assert.That(resolved).IsEqualTo(string.Join(", ", paths));
+    }
+
+    [Test]
     [Arguments("", "")]
     [Arguments("a", "#n0, #n1")]
     public async Task Complete_Names_AddsThemOnlyToAProjection(string paths, string expected)

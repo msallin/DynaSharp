@@ -109,30 +109,50 @@ internal readonly ref struct ProjectionList
         }
 
         // The text takes a character per byte, and a name no more characters than its bytes in the map: neither UTF-8 nor an escape is shorter than what it stands for.
-        var paths = ArrayPool<char>.Shared.Rent(rest.Length + _placeholders.NamesLength);
+        // A name counts once for each placeholder that stands for it, as a map's names may be repeated across paths (#n0.#n1, #n0.#n2).
+        var room = 0;
+        for (var scan = rest; NextPlaceholder(ref scan, out var before, out var index);)
+        {
+            room += before.Length + _placeholders.NameLengthAt(index);
+        }
+
+        var paths = ArrayPool<char>.Shared.Rent(room + rest.Length);
         try
         {
             var length = 0;
-            while (true)
+            while (NextPlaceholder(ref rest, out var before, out var index))
             {
-                var hash = rest.IndexOf((byte)'#');
-                length += Encoding.ASCII.GetChars(hash < 0 ? rest : rest[..hash], paths.AsSpan(length));
-                if (hash < 0)
-                {
-                    return new string(paths, 0, length);
-                }
-
-                rest = rest[(hash + "#n"u8.Length)..];
-                var digits = rest.IndexOfAnyExceptInRange((byte)'0', (byte)'9');
-                digits = digits < 0 ? rest.Length : digits;
-                length += _placeholders.CopyNameTo(int.Parse(rest[..digits], CultureInfo.InvariantCulture), paths.AsSpan(length));
-                rest = rest[digits..];
+                length += Encoding.ASCII.GetChars(before, paths.AsSpan(length));
+                length += _placeholders.CopyNameTo(index, paths.AsSpan(length));
             }
+
+            length += Encoding.ASCII.GetChars(rest, paths.AsSpan(length));
+            return new string(paths, 0, length);
         }
         finally
         {
             ArrayPool<char>.Shared.Return(paths);
         }
+    }
+
+    // Moves past the next placeholder: the text before it and its number. Without one, rest is left as the text that remains.
+    private static bool NextPlaceholder(ref ReadOnlySpan<byte> rest, out ReadOnlySpan<byte> before, out int index)
+    {
+        var hash = rest.IndexOf((byte)'#');
+        if (hash < 0)
+        {
+            before = default;
+            index = -1;
+            return false;
+        }
+
+        before = rest[..hash];
+        rest = rest[(hash + "#n"u8.Length)..];
+        var digits = rest.IndexOfAnyExceptInRange((byte)'0', (byte)'9');
+        digits = digits < 0 ? rest.Length : digits;
+        index = int.Parse(rest[..digits], CultureInfo.InvariantCulture);
+        rest = rest[digits..];
+        return true;
     }
 
     // Finds whether a projection holds a path.

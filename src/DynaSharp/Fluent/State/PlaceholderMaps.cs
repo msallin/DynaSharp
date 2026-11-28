@@ -48,8 +48,10 @@ internal struct PlaceholderMaps
         _valueSlices = new Slice[FirstSliceCapacity];
     }
 
-    /// <summary>Gets the number of bytes the names take in the map, which is at least the number of characters of any of them.</summary>
-    public readonly int NamesLength => _names.WrittenCount;
+    /// <summary>Gets the number of bytes a name takes in the map, which is at least its number of characters unescaped.</summary>
+    /// <param name="index">The number of the placeholder.</param>
+    /// <returns>The length of the name as the map holds it, without its quotes.</returns>
+    public readonly int NameLengthAt(int index) => _nameSlices[index].Length;
 
     /// <summary>Writes a document path as placeholders, reusing the placeholder of a name that occurred before.</summary>
     /// <remarks>
@@ -177,7 +179,7 @@ internal struct PlaceholderMaps
 
     /// <summary>Writes the name of a placeholder, unescaped.</summary>
     /// <param name="index">The number of the placeholder.</param>
-    /// <param name="destination">Where the name goes, room for <see cref="NamesLength"/> characters at least.</param>
+    /// <param name="destination">Where the name goes, room for <see cref="NameLengthAt"/> characters at least.</param>
     /// <returns>The number of characters written.</returns>
     public readonly int CopyNameTo(int index, Span<char> destination)
     {

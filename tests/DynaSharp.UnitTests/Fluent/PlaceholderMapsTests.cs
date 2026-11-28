@@ -244,7 +244,7 @@ public sealed class PlaceholderMapsTests
         var maps = new PlaceholderMaps(ArrayPool<byte>.Shared);
         using var text = new PooledByteBuffer();
         maps.AppendPath(text, "a\"b");
-        var destination = new char[maps.NamesLength];
+        var destination = new char[maps.NameLengthAt(0)];
 
         // Act
         var name = (new string(destination, 0, maps.CopyNameTo(0, destination)), Encoding.UTF8.GetString(maps.QuotedNameAt(0)));
