@@ -93,6 +93,7 @@ public sealed class LockTable
     {
         ArgumentNullException.ThrowIfNull(table);
         Table = table;
+        SortKey = LockItem.SortKeyOf(table);
         Options = Validate(options ?? new LockTableOptions(), table);
         var clientOptions = table.Client.Options;
         Time = clientOptions.TimeProvider;
@@ -104,6 +105,9 @@ public sealed class LockTable
 
     /// <summary>Gets what the items of the locks carry beyond the lock.</summary>
     public LockTableOptions Options { get; }
+
+    /// <summary>Gets the sort key of every lock item, or none if <see cref="Table"/> has no sort key.</summary>
+    internal AttributeValue SortKey { get; }
 
     /// <summary>Gets the clock of the client: waits and the monotonic clock.</summary>
     internal TimeProvider Time { get; }
@@ -454,6 +458,7 @@ public sealed class LockTable
     {
         using var activity = CoordinationTelemetry.Start(timeoutThrows ? CoordinationTelemetry.AcquireSpan : CoordinationTelemetry.TryAcquireSpan, Table.Name, name);
         var waiters = Join(name);
+        var partitionKey = LockItem.PartitionKey(name);
         try
         {
             var started = Time.GetTimestamp();
@@ -462,7 +467,7 @@ public sealed class LockTable
             {
                 // Taken before the try, so that a release between a refused try and the wait after it still ends that wait.
                 var released = waiters.Next;
-                var attempt = await AttemptAsync(name, leaseDuration, claim, cancellationToken).ConfigureAwait(false);
+                var attempt = await AttemptAsync(name, partitionKey, leaseDuration, claim, cancellationToken).ConfigureAwait(false);
                 answered?.Invoke();
                 if (attempt.Lease is { } lease)
                 {
@@ -584,16 +589,15 @@ public sealed class LockTable
         }
     }
 
-    private async Task<Attempt> AttemptAsync(string name, TimeSpan leaseDuration, Claim claim, CancellationToken cancellationToken)
+    private async Task<Attempt> AttemptAsync(string name, AttributeValue partitionKey, TimeSpan leaseDuration, Claim claim, CancellationToken cancellationToken)
     {
-        var partitionKey = LockItem.PartitionKey(name);
-        var sortKey = LockItem.SortKeyOf(Table);
+        var sortKey = SortKey;
         var owner = claim.Owner;
 
         // A contender that has seen a holder reads before it writes, so that waiting for a live holder costs no failed conditional write.
         Sighting? due = null;
         string? previousHolder = null;
-        if (_sightings.TryGetValue(name, out var sighting) && !sighting.IsStale(Time))
+        if (_sightings.TryGetValue(name, out var sighting) && !sighting.IsStale(Time, Time.GetTimestamp()))
         {
             var item = await Table.Get(partitionKey, sortKey).Consistent().ItemAsync(cancellationToken).ConfigureAwait(false);
             if (LockItem.HolderOf(item, name, Table.Name) is { } holder)
@@ -696,24 +700,25 @@ public sealed class LockTable
             refusal.TrySetResult();
         }
 
-        var recordVersion = holder.RecordVersion;
-        var leaseDuration = holder.LeaseDuration;
-        var sighting = _sightings.AddOrUpdate(
-            name,
-            static (_, now) => now.Sighting,
-            static (_, before, now) => before.RecordVersion == now.Sighting.RecordVersion && !before.IsStale(now.Time) ? before : now.Sighting,
-            (Sighting: new Sighting(recordVersion, Time.GetTimestamp(), leaseDuration), Time));
-        SweepSightings();
-        var left = sighting.LeaseDuration - Time.GetElapsedTime(sighting.Timestamp);
+        // A holder that is watched already, which is every refusal but the first, keeps its sighting: nothing to make or to write. Two tries of this table
+        // that see a new holder at the same moment both write a sighting, and the later one, a moment younger, stays.
+        var now = Time.GetTimestamp();
+        if (!_sightings.TryGetValue(name, out var sighting) || sighting.RecordVersion != holder.RecordVersion || sighting.IsStale(Time, now))
+        {
+            sighting = new Sighting(holder.RecordVersion, now, holder.LeaseDuration);
+            _sightings[name] = sighting;
+        }
+
+        SweepSightings(now);
+        var left = sighting.LeaseDuration - Time.GetElapsedTime(sighting.Timestamp, now);
         return TimeSpan.FromTicks(Math.Clamp(left.Ticks, 0, Math.Min(sighting.LeaseDuration.Ticks / 3, MaxPoll.Ticks)));
     }
 
     // Drops the stale sightings of every lock, so that a contender that gave up on many locks, one per job, does not keep a sighting of each for ever. At most once every
     // MaxPoll, so that a table with many contenders does not walk them all on every poll.
-    private void SweepSightings()
+    private void SweepSightings(long now)
     {
         // Two threads that both find a sweep due both sweep, which costs a walk and is otherwise harmless.
-        var now = Time.GetTimestamp();
         if (now < Interlocked.Read(ref _nextSweep))
         {
             return;
@@ -723,7 +728,7 @@ public sealed class LockTable
 
         foreach (var entry in _sightings)
         {
-            if (entry.Value.IsStale(Time))
+            if (entry.Value.IsStale(Time, now))
             {
                 // Only if no try replaced it meanwhile.
                 _sightings.TryRemove(entry);
@@ -742,8 +747,9 @@ public sealed class LockTable
         /// means that no try came for nine leases: its contender gave up. One that comes back after that watches the holder for a whole lease again.
         /// </summary>
         /// <param name="time">The monotonic clock.</param>
+        /// <param name="now">The time to judge at, on <paramref name="time"/>.</param>
         /// <returns><see langword="true"/> if it is stale.</returns>
-        public bool IsStale(TimeProvider time) => time.GetElapsedTime(Timestamp) >= LeaseDuration * SightingLifetimeInLeases;
+        public bool IsStale(TimeProvider time, long now) => time.GetElapsedTime(Timestamp, now) >= LeaseDuration * SightingLifetimeInLeases;
     }
 
     /// <summary>A takeover: the sighting that made it due, and the label of the holder it took the lock from.</summary>

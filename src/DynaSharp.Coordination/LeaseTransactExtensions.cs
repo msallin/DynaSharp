@@ -65,8 +65,7 @@ public static class LeaseTransactExtensions
         where TChain : ITransactWriteChain<TChain>, allows ref struct
     {
         ArgumentNullException.ThrowIfNull(lease);
-        var table = lease.Locks.Table;
-        return chain.Check(table, LockItem.PartitionKey(lease.Name), LockItem.SortKeyOf(table), out marker)
+        return chain.Check(lease.Locks.Table, lease.PartitionKey, lease.Locks.SortKey, out marker)
             .If(Attr(LockItem.Owner).Eq(lease.Owner).And(Attr(LockItem.FencingToken).Eq(lease.FencingToken)));
     }
 
