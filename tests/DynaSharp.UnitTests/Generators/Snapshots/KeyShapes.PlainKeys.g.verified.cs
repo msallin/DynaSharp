@@ -319,20 +319,7 @@ partial record PlainKeys : __Map.IDynamoDbDiscriminated<global::KeyShapes.PlainK
             public static string Prefix() => "TAG#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("TAG#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "TAG#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());

@@ -488,20 +488,7 @@ partial record Unranged : __Map.IDynamoDbDiscriminated<global::KeyShapes.Unrange
             public static string Prefix() => "COUNT#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("COUNT#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "COUNT#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());
@@ -701,20 +688,7 @@ partial record Unranged : __Map.IDynamoDbDiscriminated<global::KeyShapes.Unrange
             public static string Prefix() => "MONEY#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("MONEY#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "MONEY#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());
@@ -896,20 +870,7 @@ partial record Unranged : __Map.IDynamoDbDiscriminated<global::KeyShapes.Unrange
             public static string Prefix() => "PLAN#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("PLAN#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "PLAN#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());
@@ -1091,20 +1052,7 @@ partial record Unranged : __Map.IDynamoDbDiscriminated<global::KeyShapes.Unrange
             public static string Prefix() => "ADDRESS#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("ADDRESS#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "ADDRESS#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());
