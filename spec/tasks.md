@@ -21,6 +21,7 @@ How to work:
 ## Open
 
 Release and quality:
+- [~] Claude (2026-11-28): **perf sweep** of `src/`: duplicated work, LINQ, boxing and allocations on per-request, per-item and per-keystroke paths, found by a line-by-line review; one pull request.
 - [ ] **Stryker cycle** before the next release (owner, 2026-11-06), break at 90 % per shard. `generators` and `testing` have no score of a CI run yet (they hit the six-hour limit in run 41671331841); `coordination` is at 96.15 % locally (see Stryker verdicts): run them, split a shard by its `mutate` glob if it outgrows the limit, work the survivors. The `fluent` (163) and `core` (226) survivors of `e78cb67` are worked off, kills checked by hand; one run of those two shards confirms their scores.
 - [ ] The open questions of the fake (Fidelity section): ask real DynamoDB through `FidelityTests` when one matters.
 
