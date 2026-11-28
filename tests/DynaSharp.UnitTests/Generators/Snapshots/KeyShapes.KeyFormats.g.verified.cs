@@ -59,40 +59,40 @@ partial record KeyFormats : __Map.IDynamoDbDiscriminated<global::KeyShapes.KeyFo
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "{Text}", true, new[] { new __Map.DynamoDbKeyInput("Text", "Text", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Text } : null },
-                new __Map.DynamoDbKeyTemplate("guidpk", "G#{Id}", false, new[] { new __Map.DynamoDbKeyInput("Id", "Id") }, static __values => Keys.GuidPk.Format((global::System.Guid)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("namepk", "E#{Plan}", false, new[] { new __Map.DynamoDbKeyInput("Plan", "Plan") }, static __values => Keys.NamePk.Format((global::KeyShapes.Plan)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("valuepk", "E#{Plan:d3}", false, new[] { new __Map.DynamoDbKeyInput("Plan", "Plan") }, static __values => Keys.ValuePk.Format((global::KeyShapes.Plan)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("byteenumpk", "E#{Tier:d3}", false, new[] { new __Map.DynamoDbKeyInput("Tier", "Tier") }, static __values => Keys.ByteEnumPk.Format((global::KeyShapes.Tier)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("sbytepk", "I#{SByte}", false, new[] { new __Map.DynamoDbKeyInput("SByte", "SByte") }, static __values => Keys.SbytePk.Format((sbyte)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bytepk", "I#{Byte}", false, new[] { new __Map.DynamoDbKeyInput("Byte", "Byte") }, static __values => Keys.BytePk.Format((byte)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("shortpk", "I#{Short}", false, new[] { new __Map.DynamoDbKeyInput("Short", "Short") }, static __values => Keys.ShortPk.Format((short)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("ushortpk", "I#{UShort}", false, new[] { new __Map.DynamoDbKeyInput("UShort", "UShort") }, static __values => Keys.UshortPk.Format((ushort)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("intpk", "I#{Int}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static __values => Keys.IntPk.Format((int)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("uintpk", "I#{UInt}", false, new[] { new __Map.DynamoDbKeyInput("UInt", "UInt") }, static __values => Keys.UintPk.Format((uint)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("longpk", "I#{Long}", false, new[] { new __Map.DynamoDbKeyInput("Long", "Long") }, static __values => Keys.LongPk.Format((long)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("ulongpk", "I#{ULong}", false, new[] { new __Map.DynamoDbKeyInput("ULong", "ULong") }, static __values => Keys.UlongPk.Format((ulong)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("plainpk", "I#{Int:plain}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static __values => Keys.PlainPk.Format((int)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("digitsintpk", "D#{Int:d12}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static __values => Keys.DigitsIntPk.Format((int)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("digitsbytepk", "D#{Byte:d4}", false, new[] { new __Map.DynamoDbKeyInput("Byte", "Byte") }, static __values => Keys.DigitsBytePk.Format((byte)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("digitsulongpk", "D#{ULong:d20}", false, new[] { new __Map.DynamoDbKeyInput("ULong", "ULong") }, static __values => Keys.DigitsULongPk.Format((ulong)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("fixedintpk", "F#{Int:n12}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static __values => Keys.FixedIntPk.Format((int)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("fixedulongpk", "F#{ULong:n20}", false, new[] { new __Map.DynamoDbKeyInput("ULong", "ULong") }, static __values => Keys.FixedULongPk.Format((ulong)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("decimalpk", "M#{Money}", false, new[] { new __Map.DynamoDbKeyInput("Money", "Money") }, static __values => Keys.DecimalPk.Format((decimal)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("fixeddecimalpk", "M#{Money:n4.2}", false, new[] { new __Map.DynamoDbKeyInput("Money", "Money") }, static __values => Keys.FixedDecimalPk.Format((decimal)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("yearpk", "T#{At:yyyy}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.YearPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("monthpk", "T#{At:yyyy-MM}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.MonthPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("daypk", "T#{At:yyyy-MM-dd}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.DayPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("hourpk", "T#{At:yyyy-MM-ddTHH}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.HourPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("minutepk", "T#{At:yyyy-MM-ddTHH:mm}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.MinutePk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("secondpk", "T#{At:s}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.SecondPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("millipk", "T#{At:ms}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.MilliPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("micropk", "T#{At:us}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.MicroPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("tickspk", "T#{At:ticks}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static __values => Keys.TicksPk.Format((global::System.DateTimeOffset)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("datetimepk", "T#{Utc}", false, new[] { new __Map.DynamoDbKeyInput("Utc", "Utc") }, static __values => Keys.DateTimePk.Format((global::System.DateTime)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("datetimetickspk", "T#{Utc:ticks}", false, new[] { new __Map.DynamoDbKeyInput("Utc", "Utc") }, static __values => Keys.DateTimeTicksPk.Format((global::System.DateTime)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("datepk", "T#{Date}", false, new[] { new __Map.DynamoDbKeyInput("Date", "Date") }, static __values => Keys.DatePk.Format((global::System.DateOnly)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("custompk", "C#{Address}", false, new[] { new __Map.DynamoDbKeyInput("Address", null) }, static __values => Keys.CustomPk.Format((global::System.Net.IPAddress)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "{Text}", true, new[] { new __Map.DynamoDbKeyInput("Text", "Text", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Text); return true; } },
+                new __Map.DynamoDbKeyTemplate("guidpk", "G#{Id}", false, new[] { new __Map.DynamoDbKeyInput("Id", "Id") }, static (writer, __values) => Keys.GuidPk.Write(writer, __values[0].As<global::System.Guid>())),
+                new __Map.DynamoDbKeyTemplate("namepk", "E#{Plan}", false, new[] { new __Map.DynamoDbKeyInput("Plan", "Plan") }, static (writer, __values) => Keys.NamePk.Write(writer, __values[0].As<global::KeyShapes.Plan>())),
+                new __Map.DynamoDbKeyTemplate("valuepk", "E#{Plan:d3}", false, new[] { new __Map.DynamoDbKeyInput("Plan", "Plan") }, static (writer, __values) => Keys.ValuePk.Write(writer, __values[0].As<global::KeyShapes.Plan>())),
+                new __Map.DynamoDbKeyTemplate("byteenumpk", "E#{Tier:d3}", false, new[] { new __Map.DynamoDbKeyInput("Tier", "Tier") }, static (writer, __values) => Keys.ByteEnumPk.Write(writer, __values[0].As<global::KeyShapes.Tier>())),
+                new __Map.DynamoDbKeyTemplate("sbytepk", "I#{SByte}", false, new[] { new __Map.DynamoDbKeyInput("SByte", "SByte") }, static (writer, __values) => Keys.SbytePk.Write(writer, __values[0].As<sbyte>())),
+                new __Map.DynamoDbKeyTemplate("bytepk", "I#{Byte}", false, new[] { new __Map.DynamoDbKeyInput("Byte", "Byte") }, static (writer, __values) => Keys.BytePk.Write(writer, __values[0].As<byte>())),
+                new __Map.DynamoDbKeyTemplate("shortpk", "I#{Short}", false, new[] { new __Map.DynamoDbKeyInput("Short", "Short") }, static (writer, __values) => Keys.ShortPk.Write(writer, __values[0].As<short>())),
+                new __Map.DynamoDbKeyTemplate("ushortpk", "I#{UShort}", false, new[] { new __Map.DynamoDbKeyInput("UShort", "UShort") }, static (writer, __values) => Keys.UshortPk.Write(writer, __values[0].As<ushort>())),
+                new __Map.DynamoDbKeyTemplate("intpk", "I#{Int}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static (writer, __values) => Keys.IntPk.Write(writer, __values[0].As<int>())),
+                new __Map.DynamoDbKeyTemplate("uintpk", "I#{UInt}", false, new[] { new __Map.DynamoDbKeyInput("UInt", "UInt") }, static (writer, __values) => Keys.UintPk.Write(writer, __values[0].As<uint>())),
+                new __Map.DynamoDbKeyTemplate("longpk", "I#{Long}", false, new[] { new __Map.DynamoDbKeyInput("Long", "Long") }, static (writer, __values) => Keys.LongPk.Write(writer, __values[0].As<long>())),
+                new __Map.DynamoDbKeyTemplate("ulongpk", "I#{ULong}", false, new[] { new __Map.DynamoDbKeyInput("ULong", "ULong") }, static (writer, __values) => Keys.UlongPk.Write(writer, __values[0].As<ulong>())),
+                new __Map.DynamoDbKeyTemplate("plainpk", "I#{Int:plain}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static (writer, __values) => Keys.PlainPk.Write(writer, __values[0].As<int>())),
+                new __Map.DynamoDbKeyTemplate("digitsintpk", "D#{Int:d12}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static (writer, __values) => Keys.DigitsIntPk.Write(writer, __values[0].As<int>())),
+                new __Map.DynamoDbKeyTemplate("digitsbytepk", "D#{Byte:d4}", false, new[] { new __Map.DynamoDbKeyInput("Byte", "Byte") }, static (writer, __values) => Keys.DigitsBytePk.Write(writer, __values[0].As<byte>())),
+                new __Map.DynamoDbKeyTemplate("digitsulongpk", "D#{ULong:d20}", false, new[] { new __Map.DynamoDbKeyInput("ULong", "ULong") }, static (writer, __values) => Keys.DigitsULongPk.Write(writer, __values[0].As<ulong>())),
+                new __Map.DynamoDbKeyTemplate("fixedintpk", "F#{Int:n12}", false, new[] { new __Map.DynamoDbKeyInput("Int", "Int") }, static (writer, __values) => Keys.FixedIntPk.Write(writer, __values[0].As<int>())),
+                new __Map.DynamoDbKeyTemplate("fixedulongpk", "F#{ULong:n20}", false, new[] { new __Map.DynamoDbKeyInput("ULong", "ULong") }, static (writer, __values) => Keys.FixedULongPk.Write(writer, __values[0].As<ulong>())),
+                new __Map.DynamoDbKeyTemplate("decimalpk", "M#{Money}", false, new[] { new __Map.DynamoDbKeyInput("Money", "Money") }, static (writer, __values) => Keys.DecimalPk.Write(writer, __values[0].As<decimal>())),
+                new __Map.DynamoDbKeyTemplate("fixeddecimalpk", "M#{Money:n4.2}", false, new[] { new __Map.DynamoDbKeyInput("Money", "Money") }, static (writer, __values) => Keys.FixedDecimalPk.Write(writer, __values[0].As<decimal>())),
+                new __Map.DynamoDbKeyTemplate("yearpk", "T#{At:yyyy}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.YearPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("monthpk", "T#{At:yyyy-MM}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.MonthPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("daypk", "T#{At:yyyy-MM-dd}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.DayPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("hourpk", "T#{At:yyyy-MM-ddTHH}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.HourPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("minutepk", "T#{At:yyyy-MM-ddTHH:mm}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.MinutePk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("secondpk", "T#{At:s}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.SecondPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("millipk", "T#{At:ms}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.MilliPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("micropk", "T#{At:us}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.MicroPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("tickspk", "T#{At:ticks}", false, new[] { new __Map.DynamoDbKeyInput("At", "At") }, static (writer, __values) => Keys.TicksPk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
+                new __Map.DynamoDbKeyTemplate("datetimepk", "T#{Utc}", false, new[] { new __Map.DynamoDbKeyInput("Utc", "Utc") }, static (writer, __values) => Keys.DateTimePk.Write(writer, __values[0].As<global::System.DateTime>())),
+                new __Map.DynamoDbKeyTemplate("datetimetickspk", "T#{Utc:ticks}", false, new[] { new __Map.DynamoDbKeyInput("Utc", "Utc") }, static (writer, __values) => Keys.DateTimeTicksPk.Write(writer, __values[0].As<global::System.DateTime>())),
+                new __Map.DynamoDbKeyTemplate("datepk", "T#{Date}", false, new[] { new __Map.DynamoDbKeyInput("Date", "Date") }, static (writer, __values) => Keys.DatePk.Write(writer, __values[0].As<global::System.DateOnly>())),
+                new __Map.DynamoDbKeyTemplate("custompk", "C#{Address}", false, new[] { new __Map.DynamoDbKeyInput("Address", null) }, static (writer, __values) => Keys.CustomPk.Write(writer, __values[0].As<global::System.Net.IPAddress>())),
             });
     }
 
@@ -718,6 +718,17 @@ partial record KeyFormats : __Map.IDynamoDbDiscriminated<global::KeyShapes.KeyFo
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Text")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
     }

@@ -7,6 +7,8 @@ internal sealed record DateOnlyEncoding() : KeyEncoding(10)
 
     public override bool MirrorsAttribute => true;
 
+    public override bool ReturnsSameValue => true;
+
     public override bool HasTextOf(string converter) => converter == CodeText.Serialization + "DateOnlyConverter";
 
     public override string WriteCall(string key, string value, string delimiters, string placeholder) => $"{key}.WriteDate({value})";

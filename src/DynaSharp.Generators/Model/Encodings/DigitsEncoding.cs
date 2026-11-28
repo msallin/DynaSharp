@@ -6,6 +6,8 @@ namespace DynaSharp.Generators;
 /// <param name="ValueType">The placeholder's type as code, the enum or the integer keyword.</param>
 internal sealed record DigitsEncoding(int Width, IntegerType Type, string ValueType) : KeyEncoding(Width)
 {
+    public override bool ReturnsSameValue => true;
+
     public override string WriteCall(string key, string value, string delimiters, string placeholder) =>
         $"{key}.WriteDigits(({Type.ReaderType}){value}, {Width}, {placeholder})";
 

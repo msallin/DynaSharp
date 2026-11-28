@@ -1,4 +1,6 @@
+using System.Text.Json;
 using DynaSharp.Mapping;
+using DynaSharp.Serialization;
 
 namespace DynaSharp.Fluent;
 
@@ -34,8 +36,9 @@ internal sealed class EntityWrites
         _keyInputs = [.. Templates.SelectMany(static template => template.Inputs).Select(static input => input.AttributeName).OfType<string>()];
         _tableKeyInputs = [.. Templates.Where(static template => template.IsTableKey).SelectMany(static template => template.Inputs).Select(static input => input.PropertyName)];
         _dependencies = [.. Templates.SelectMany(static template => template.Inputs).SelectMany(static input => input.ComputedFromAttributes ?? []).Distinct()];
-        HoldsKey = Templates.Any(static template => template.LosesValues);
-        StoredTableInputs = [.. Templates.Where(static template => template.IsTableKey).SelectMany(static template => template.Inputs).Where(static input => input.ToAttributeValue is not null).DistinctBy(static input => input.AttributeName)];
+        HoldsKey = Templates.Any(static template => template.IsTableKey);
+        ParsedLength = Templates.Where(static template => template.Parse is not null).Sum(static template => template.Inputs.Count);
+        StoredTableInputs = [.. Templates.Where(static template => template.IsTableKey).SelectMany(static template => template.Inputs).Where(static input => input.Write is not null).DistinctBy(static input => input.AttributeName)];
     }
 
     /// <summary>Gets the name of the entity, for messages.</summary>
@@ -62,8 +65,11 @@ internal sealed class EntityWrites
     /// <summary>Gets the indexes of the entity.</summary>
     public DynamoDbIndexInfo[] Indexes { get; }
 
-    /// <summary>Gets a value indicating whether an index or <c>StoreKeyInputs</c> can want more of an input of the table key than the text of the key gives back, so an update has to hold on to a generated key.</summary>
+    /// <summary>Gets a value indicating whether an index or <c>StoreKeyInputs</c> can want an input of the table key, which is so for an entity with a key of the table made of properties, so an update holds on to its key.</summary>
     public bool HoldsKey { get; }
+
+    /// <summary>Gets the number of values that reading every template of the table key from the text of a key gives, which <see cref="KeyInputChanges"/> makes room for.</summary>
+    public int ParsedLength { get; }
 
     /// <summary>Gets the inputs of the table key with an attribute of their own, each once, in the order of the keys, which is what <c>StoreKeyInputs</c> writes. Empty for an entity with nothing to store.</summary>
     public DynamoDbKeyInput[] StoredTableInputs { get; }
@@ -116,6 +122,14 @@ internal sealed class EntityWrites
     /// <returns><see langword="true"/> for a key of the table.</returns>
     public bool IsTableKey(string? attributeName) => attributeName == _partitionKeyName || attributeName == _sortKeyName;
 
+    // A key of literals is the same string on every update, so it is written once, here, as the code of the entity writes it.
+    private static string LiteralOf(KeyValueWriter write)
+    {
+        using var rendered = WireJson.Render(ref write, static (Utf8JsonWriter json, ref KeyValueWriter write) => write(new DynamoDbWriter(json), []));
+        var reader = new DynamoDbReader(rendered.WrittenSpan);
+        return reader.ReadAttribute<string, StringConverter>();
+    }
+
     private static void AddIfLiteral(List<LiteralKey> keys, Dictionary<string, string> literals, string? attributeName)
     {
         if (attributeName is not null && literals.TryGetValue(attributeName, out var value))
@@ -129,9 +143,9 @@ internal sealed class EntityWrites
         var literals = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var template in Templates)
         {
-            if (template is { Inputs.Count: 0, Format: { } format })
+            if (template is { Inputs.Count: 0, Write: { } write })
             {
-                literals[template.AttributeName] = format([]);
+                literals[template.AttributeName] = LiteralOf(write);
             }
         }
 

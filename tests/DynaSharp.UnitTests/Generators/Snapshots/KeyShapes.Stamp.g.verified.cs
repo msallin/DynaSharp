@@ -27,10 +27,10 @@ partial record Stamp : __Map.IDynamoDbDiscriminated<global::KeyShapes.Stamp>
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("Room", "{Room}", true, new[] { new __Map.DynamoDbKeyInput("Room", "Room") }) { Parse = static __key => new object?[] { __Ser.ConverterChecks.ReadValue<string, global::DynaSharp.Serialization.StringConverter>(__key) } },
-                new __Map.DynamoDbKeyTemplate("sk", "AT#{At:yyyy-MM-dd}#{Seq:d4}#{Room}", true, new[] { new __Map.DynamoDbKeyInput("At", "At", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.DateTimeOffset, global::DynaSharp.Serialization.EpochSecondsConverter>((global::System.DateTimeOffset)__value), isCutOff: true), new __Map.DynamoDbKeyInput("Seq", null), new __Map.DynamoDbKeyInput("Room", "Room") }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { null, __parts.Seq, __parts.Room } : null, LosesValues = true },
-                new __Map.DynamoDbKeyTemplate("byroompk", "ROOM#{Room}", false, new[] { new __Map.DynamoDbKeyInput("Room", "Room") }, static __values => Keys.ByRoomPk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("byroomsk", "{Code}", false, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }, static __values => Keys.ByRoomSk.Format((string)__values[0]!)) { CopyOf = "Code" },
+                new __Map.DynamoDbKeyTemplate("Room", "{Room}", true, new[] { new __Map.DynamoDbKeyInput("Room", "Room") }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindValue<string, global::DynaSharp.Serialization.StringConverter>(__key, "Room"u8, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "AT#{At:yyyy-MM-dd}#{Seq:d4}#{Room}", true, new[] { new __Map.DynamoDbKeyInput("At", "At", write: static (writer, __values) => global::DynaSharp.Serialization.EpochSecondsConverter.Write(writer, __values[0].As<global::System.DateTimeOffset>()), isCutOff: true), new __Map.DynamoDbKeyInput("Seq", null), new __Map.DynamoDbKeyInput("Room", "Room") }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[1] = __values.Of(__parts.Seq); __parsed[2] = __values.Of(__parts.Room); return true; } },
+                new __Map.DynamoDbKeyTemplate("byroompk", "ROOM#{Room}", false, new[] { new __Map.DynamoDbKeyInput("Room", "Room") }, static (writer, __values) => Keys.ByRoomPk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("byroomsk", "{Code}", false, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }, static (writer, __values) => Keys.ByRoomSk.Write(writer, __values[0].As<string>())) { CopyOf = "Code" },
             });
     }
 
@@ -247,16 +247,16 @@ partial record Stamp : __Map.IDynamoDbDiscriminated<global::KeyShapes.Stamp>
             }
 
             /// <inheritdoc/>
-            public object? ValueOf(string propertyName)
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
             {
                 if (propertyName == "Room")
                 {
-                    return _0;
+                    return values.Of(_0);
                 }
 
                 if (propertyName == "At")
                 {
-                    return _1;
+                    return values.Of(_1);
                 }
 
                 return null;

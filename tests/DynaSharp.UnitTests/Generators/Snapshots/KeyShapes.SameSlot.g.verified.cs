@@ -27,10 +27,10 @@ partial record SameSlot : __Map.IDynamoDbDiscriminated<global::KeyShapes.SameSlo
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "ROOM#{Room}", true, new[] { new __Map.DynamoDbKeyInput("Room", "Room", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Room } : null },
-                new __Map.DynamoDbKeyTemplate("sk", "AT#{Start:yyyy-MM-ddTHH:mm}", true, new[] { new __Map.DynamoDbKeyInput("Start", "Start", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.DateTimeOffset, global::DynaSharp.Serialization.DateTimeOffsetConverter>((global::System.DateTimeOffset)__value), isCutOff: true) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Start } : null, LosesValues = true },
-                new __Map.DynamoDbKeyTemplate("byownerpk", "OWNER#{Owner}", false, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner") }, static __values => Keys.ByOwnerPk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("byownersk", "{Start:yyyy-MM-ddTHH:mm}", false, new[] { new __Map.DynamoDbKeyInput("Start", "Start") }, static __values => Keys.ByOwnerSk.Format((global::System.DateTimeOffset)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "ROOM#{Room}", true, new[] { new __Map.DynamoDbKeyInput("Room", "Room", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Room); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "AT#{Start:yyyy-MM-ddTHH:mm}", true, new[] { new __Map.DynamoDbKeyInput("Start", "Start", write: static (writer, __values) => global::DynaSharp.Serialization.DateTimeOffsetConverter.Write(writer, __values[0].As<global::System.DateTimeOffset>()), isCutOff: true) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Start); return true; } },
+                new __Map.DynamoDbKeyTemplate("byownerpk", "OWNER#{Owner}", false, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner") }, static (writer, __values) => Keys.ByOwnerPk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("byownersk", "{Start:yyyy-MM-ddTHH:mm}", false, new[] { new __Map.DynamoDbKeyInput("Start", "Start") }, static (writer, __values) => Keys.ByOwnerSk.Write(writer, __values[0].As<global::System.DateTimeOffset>())),
             });
     }
 
@@ -237,16 +237,16 @@ partial record SameSlot : __Map.IDynamoDbDiscriminated<global::KeyShapes.SameSlo
             }
 
             /// <inheritdoc/>
-            public object? ValueOf(string propertyName)
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
             {
                 if (propertyName == "Room")
                 {
-                    return _0;
+                    return values.Of(_0);
                 }
 
                 if (propertyName == "Start")
                 {
-                    return _1;
+                    return values.Of(_1);
                 }
 
                 return null;

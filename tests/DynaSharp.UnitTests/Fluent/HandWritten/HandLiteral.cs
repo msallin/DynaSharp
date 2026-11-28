@@ -22,7 +22,7 @@ internal sealed record HandLiteral(string Id) : IDynamoDbEntity<HandLiteral>
         keyTemplates:
         [
             new DynamoDbKeyTemplate("plain", "P", false, []),
-            new DynamoDbKeyTemplate("written", "FIXED", false, [], static _ => "FIXED"),
+            new DynamoDbKeyTemplate("written", "FIXED", false, [], static (writer, _) => writer.WriteString("FIXED")),
         ]);
 
     static DynamoDbEntityInfo IDynamoDbEntity<HandLiteral>.Info => EntityInfo;

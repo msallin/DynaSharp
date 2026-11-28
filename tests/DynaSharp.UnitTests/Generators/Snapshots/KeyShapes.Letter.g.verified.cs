@@ -27,9 +27,9 @@ partial class Letter : __Map.IDynamoDbDiscriminated<global::KeyShapes.Letter>
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "LETTER#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Id } : null },
-                new __Map.DynamoDbKeyTemplate("bydaypk", "DAY#{Day}", false, new[] { new __Map.DynamoDbKeyInput("Day", null, computedFromAttributes: new[] { "at" }) }, static __values => Keys.ByDayPk.Format((global::System.DateOnly)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bydaysk", "{Received:ticks}", false, new[] { new __Map.DynamoDbKeyInput("Received", "at") }, static __values => Keys.ByDaySk.Format((global::System.DateTimeOffset)__values[0]!)) { CopyOf = "at" },
+                new __Map.DynamoDbKeyTemplate("pk", "LETTER#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Id); return true; } },
+                new __Map.DynamoDbKeyTemplate("bydaypk", "DAY#{Day}", false, new[] { new __Map.DynamoDbKeyInput("Day", null, computedFromAttributes: new[] { "at" }) }, static (writer, __values) => Keys.ByDayPk.Write(writer, __values[0].As<global::System.DateOnly>())),
+                new __Map.DynamoDbKeyTemplate("bydaysk", "{Received:ticks}", false, new[] { new __Map.DynamoDbKeyInput("Received", "at") }, static (writer, __values) => Keys.ByDaySk.Write(writer, __values[0].As<global::System.DateTimeOffset>())) { CopyOf = "at" },
             });
     }
 
@@ -198,6 +198,17 @@ partial class Letter : __Map.IDynamoDbDiscriminated<global::KeyShapes.Letter>
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Id")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

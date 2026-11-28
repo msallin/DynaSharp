@@ -72,7 +72,9 @@ internal sealed class CommandState
     private readonly string?[] _selectedPaths = new string?[4];
     private ActionList? _actions;
     private KeyInputChanges? _keyInputs;
-    private HeldKey? _keyHolder;
+
+    // A holder per type of key, so that a state that alternates between entities fills the ones it has. There are as many as the types of key its commands took.
+    private List<HeldKey>? _keyHolders;
     private string? _resolvedProjection;
     private WriteState _write;
     private ReadOptions _read;
@@ -310,15 +312,30 @@ internal sealed class CommandState
         Body.Truncate(mark);
     }
 
-    /// <summary>Keeps a generated key for the terminal of the update, in the holder of the last update if that took the same type of key.</summary>
+    /// <summary>Keeps a generated key for the terminal of the update, in the holder of an earlier update that took the same type of key.</summary>
     /// <typeparam name="TKey">The type of the key.</typeparam>
     /// <param name="key">The key.</param>
     public void HoldKey<TKey>(TKey key)
         where TKey : IKey
     {
-        var holder = _keyHolder as TypedHeldKey<TKey> ?? new TypedHeldKey<TKey>();
+        _keyHolders ??= [];
+        TypedHeldKey<TKey>? holder = null;
+        foreach (var candidate in _keyHolders)
+        {
+            if (candidate is TypedHeldKey<TKey> typed)
+            {
+                holder = typed;
+                break;
+            }
+        }
+
+        if (holder is null)
+        {
+            holder = new TypedHeldKey<TKey>();
+            _keyHolders.Add(holder);
+        }
+
         holder.Key = key;
-        _keyHolder = holder;
         _write.HeldKey = holder;
     }
 
@@ -326,9 +343,17 @@ internal sealed class CommandState
     /// <returns>The key attributes.</returns>
     public Item ReadKey()
     {
+        var reader = KeyReader();
+        return AttributeValueConverter.ReadAttributes(ref reader);
+    }
+
+    /// <summary>Reads the key of an update that is about to settle as it stands in the body, see <see cref="ReadKey"/>.</summary>
+    /// <returns>A reader of the key, positioned after its opening brace.</returns>
+    public DynamoDbReader KeyReader()
+    {
         var reader = new DynamoDbReader(Body.WrittenSpan[KeyStart..]);
         reader.ReadStartItem();
-        return AttributeValueConverter.ReadAttributes(ref reader);
+        return reader;
     }
 
     /// <summary>
@@ -562,7 +587,14 @@ internal sealed class CommandState
         PageKey.Clear(MaxRetainedLength);
         _actions?.Clear(MaxRetainedLength);
         _keyInputs?.Clear();
-        _keyHolder?.Clear();
+        if (_keyHolders is not null)
+        {
+            foreach (var holder in _keyHolders)
+            {
+                holder.Clear();
+            }
+        }
+
         _write = default;
         _read = default;
         Table = null!;

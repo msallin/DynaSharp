@@ -31,12 +31,12 @@ partial class Mixed : __Map.IDynamoDbDiscriminated<global::Shapes.Keys.Mixed>
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
                 new __Map.DynamoDbKeyTemplate("pk", "USER#{User}", true, new[] { new __Map.DynamoDbKeyInput("User", null) }),
-                new __Map.DynamoDbKeyTemplate("Code", "{Code}", true, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }) { Parse = static __key => new object?[] { __Ser.ConverterChecks.ReadValue<string, global::DynaSharp.Serialization.StringConverter>(__key) } },
-                new __Map.DynamoDbKeyTemplate("gsi1pk", "STATUS#{Status}", false, new[] { new __Map.DynamoDbKeyInput("Status", "Status") }, static __values => Keys.Gsi1Pk.Format((global::Shapes.Keys.Status)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("sk", "{Code}", false, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }, static __values => Keys.Gsi1Sk.Format((string)__values[0]!)) { CopyOf = "Code" },
-                new __Map.DynamoDbKeyTemplate("gsi2pk", "NICK#{Nick}", false, new[] { new __Map.DynamoDbKeyInput("Nick", "Nick") }, static __values => Keys.Gsi2Pk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("gsi2sk", "{Parent:d4}", false, new[] { new __Map.DynamoDbKeyInput("Parent", "Parent") }, static __values => Keys.Gsi2Sk.Format((int)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("lsi1sk", "{Status}#{Created}", false, new[] { new __Map.DynamoDbKeyInput("Status", "Status"), new __Map.DynamoDbKeyInput("Created", "Created") }, static __values => Keys.Lsi1Sk.Format((global::Shapes.Keys.Status)__values[0]!, (global::System.DateOnly)__values[1]!)),
+                new __Map.DynamoDbKeyTemplate("Code", "{Code}", true, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindValue<string, global::DynaSharp.Serialization.StringConverter>(__key, "Code"u8, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts); return true; } },
+                new __Map.DynamoDbKeyTemplate("gsi1pk", "STATUS#{Status}", false, new[] { new __Map.DynamoDbKeyInput("Status", "Status") }, static (writer, __values) => Keys.Gsi1Pk.Write(writer, __values[0].As<global::Shapes.Keys.Status>())),
+                new __Map.DynamoDbKeyTemplate("sk", "{Code}", false, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }, static (writer, __values) => Keys.Gsi1Sk.Write(writer, __values[0].As<string>())) { CopyOf = "Code" },
+                new __Map.DynamoDbKeyTemplate("gsi2pk", "NICK#{Nick}", false, new[] { new __Map.DynamoDbKeyInput("Nick", "Nick") }, static (writer, __values) => Keys.Gsi2Pk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("gsi2sk", "{Parent:d4}", false, new[] { new __Map.DynamoDbKeyInput("Parent", "Parent") }, static (writer, __values) => Keys.Gsi2Sk.Write(writer, __values[0].As<int>())),
+                new __Map.DynamoDbKeyTemplate("lsi1sk", "{Status}#{Created}", false, new[] { new __Map.DynamoDbKeyInput("Status", "Status"), new __Map.DynamoDbKeyInput("Created", "Created") }, static (writer, __values) => Keys.Lsi1Sk.Write(writer, __values[0].As<global::Shapes.Keys.Status>(), __values[1].As<global::System.DateOnly>())),
             });
     }
 

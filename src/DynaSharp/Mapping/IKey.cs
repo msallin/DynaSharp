@@ -15,10 +15,11 @@ public interface IKey
     public void WriteKey(DynamoDbWriter writer);
 
     /// <summary>
-    /// Gets a value the key was made from, for an update that wants more of it than the text of the key holds, for an index key or to store it. Generated code implements this for such an entity
-    /// only, and everything else reads the text of the key.
+    /// Gets a value the key was made from, for an update that writes an index key made of it or stores it. Generated code implements this for the inputs whose value is what the text of the key gives back,
+    /// and for every one of them when the text holds less than an index or a store wants. Everything else reads the text of the key.
     /// </summary>
     /// <param name="propertyName">The property, as it stands in the template.</param>
+    /// <param name="values">What holds the value for the update.</param>
     /// <returns>The value, or <see langword="null"/> if the key does not hold it.</returns>
-    public object? ValueOf(string propertyName) => null;
+    public KeyInputValue? InputOf(string propertyName, KeyInputValues values) => null;
 }

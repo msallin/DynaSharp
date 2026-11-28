@@ -8,6 +8,8 @@ internal sealed record EnumNameEncoding(string ConverterName, string EnumType, E
 {
     public override bool MirrorsAttribute => true;
 
+    public override bool ReturnsSameValue => true;
+
     // The key asks the generated converter for the name that the attribute holds.
     public override bool HasTextOf(string converter) => converter == ConverterName;
 

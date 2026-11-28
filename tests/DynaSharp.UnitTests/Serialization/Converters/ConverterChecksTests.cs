@@ -158,6 +158,53 @@ public sealed class ConverterChecksTests
     }
 
     [Test]
+    public async Task TryFindValue_ValueUnderTheName_ReadsItThroughTheConverter()
+    {
+        // Arrange
+        // Act
+        var found = TestJson.Read("""{"sk":{"S":"a"},"pk":{"N":"7"}}""", static (ref reader) =>
+        {
+            reader.ReadStartItem();
+            return (ConverterChecks.TryFindValue<int, NumberConverter<int>>(reader, "pk"u8, out var value), value);
+        });
+
+        // Assert
+        await Assert.That(found).IsEqualTo((true, 7));
+    }
+
+    [Test]
+    [Arguments("""{"sk":{"N":"7"}}""")]
+    [Arguments("""{"pk":{"S":"seven"}}""")]
+    public async Task TryFindValue_NoValueTheConverterReads_ReturnsFalse(string json)
+    {
+        // Arrange
+        // Act
+        var found = TestJson.Read(json, static (ref reader) =>
+        {
+            reader.ReadStartItem();
+            return ConverterChecks.TryFindValue<int, NumberConverter<int>>(reader, "pk"u8, out var value) || value != 0;
+        });
+
+        // Assert
+        await Assert.That(found).IsFalse();
+    }
+
+    [Test]
+    public async Task TryFindValue_NullTheConverterReads_ReturnsFalse()
+    {
+        // Arrange
+        // Act
+        var found = TestJson.Read("""{"pk":{"NULL":true}}""", static (ref reader) =>
+        {
+            reader.ReadStartItem();
+            return ConverterChecks.TryFindValue<string?, NullableReferenceConverter<string, StringConverter>>(reader, "pk"u8, out _);
+        });
+
+        // Assert
+        await Assert.That(found).IsFalse();
+    }
+
+    [Test]
     public async Task WriteElement_NullBinarySetElement_ThrowsArgumentNullException()
     {
         // Arrange

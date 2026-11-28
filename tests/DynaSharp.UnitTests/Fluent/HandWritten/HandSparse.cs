@@ -18,7 +18,7 @@ internal sealed record HandSparse(string Id) : IDynamoDbEntity<HandSparse>
         ScalarAttributeType.Unknown,
         [new DynamoDbIndexInfo("ByTag", "derived", "other", true, false, ScalarAttributeType.Unknown, ScalarAttributeType.Unknown, null)],
         null,
-        keyTemplates: [new DynamoDbKeyTemplate("derived", "T#{Tag}", false, [new DynamoDbKeyInput("Tag", "tag")], static values => "T#" + values[0])]);
+        keyTemplates: [new DynamoDbKeyTemplate("derived", "T#{Tag}", false, [new DynamoDbKeyInput("Tag", "tag")], static (writer, values) => writer.WriteString("T#" + values[0].As<string>()))]);
 
     static DynamoDbEntityInfo IDynamoDbEntity<HandSparse>.Info => EntityInfo;
 

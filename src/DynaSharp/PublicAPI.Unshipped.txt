@@ -1,1 +1,25 @@
 #nullable enable
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyInput.DynamoDbKeyInput(string! propertyName, string? attributeName, System.Collections.Generic.IReadOnlyList<string!>? computedFromAttributes = null, System.Func<object!, DynaSharp.AttributeValue>? toAttributeValue = null, bool isCutOff = false) -> void
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyInput.ToAttributeValue.get -> System.Func<object!, DynaSharp.AttributeValue>?
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyTemplate.DynamoDbKeyTemplate(string! attributeName, string! text, bool isTableKey, System.Collections.Generic.IReadOnlyList<DynaSharp.Mapping.DynamoDbKeyInput!>! inputs, System.Func<object?[]!, string!>? format = null) -> void
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyTemplate.Format.get -> System.Func<object?[]!, string!>?
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyTemplate.LosesValues.get -> bool
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyTemplate.LosesValues.init -> void
+*REMOVED*DynaSharp.Mapping.DynamoDbKeyTemplate.Parse.get -> System.Func<DynaSharp.AttributeValue, object?[]?>?
+*REMOVED*DynaSharp.Mapping.IKey.ValueOf(string! propertyName) -> object?
+*REMOVED*static DynaSharp.Serialization.ConverterChecks.ReadValue<T, TConverter>(DynaSharp.AttributeValue value) -> object?
+DynaSharp.Mapping.DynamoDbKeyInput.DynamoDbKeyInput(string! propertyName, string? attributeName, System.Collections.Generic.IReadOnlyList<string!>? computedFromAttributes = null, DynaSharp.Mapping.KeyValueWriter? write = null, bool isCutOff = false) -> void
+DynaSharp.Mapping.DynamoDbKeyInput.Write.get -> DynaSharp.Mapping.KeyValueWriter?
+DynaSharp.Mapping.DynamoDbKeyTemplate.DynamoDbKeyTemplate(string! attributeName, string! text, bool isTableKey, System.Collections.Generic.IReadOnlyList<DynaSharp.Mapping.DynamoDbKeyInput!>! inputs, DynaSharp.Mapping.KeyValueWriter? write = null) -> void
+DynaSharp.Mapping.DynamoDbKeyTemplate.Parse.get -> DynaSharp.Mapping.KeyParser?
+DynaSharp.Mapping.DynamoDbKeyTemplate.Write.get -> DynaSharp.Mapping.KeyValueWriter?
+DynaSharp.Mapping.IKey.InputOf(string! propertyName, DynaSharp.Mapping.KeyInputValues! values) -> DynaSharp.Mapping.KeyInputValue?
+DynaSharp.Mapping.KeyInputValue
+DynaSharp.Mapping.KeyInputValue.As<T>() -> T
+DynaSharp.Mapping.KeyInputValues
+DynaSharp.Mapping.KeyInputValues.Of<T>(T value) -> DynaSharp.Mapping.KeyInputValue!
+DynaSharp.Mapping.KeyParser
+DynaSharp.Mapping.KeyValueWriter
+static DynaSharp.Serialization.ConverterChecks.TryFindValue<T, TConverter>(DynaSharp.Serialization.DynamoDbReader item, System.ReadOnlySpan<byte> attributeName, out T value) -> bool
+virtual DynaSharp.Mapping.KeyParser.Invoke(DynaSharp.Serialization.DynamoDbReader key, DynaSharp.Mapping.KeyInputValues! values, System.Span<DynaSharp.Mapping.KeyInputValue?> parsed) -> bool
+virtual DynaSharp.Mapping.KeyValueWriter.Invoke(DynaSharp.Serialization.DynamoDbWriter writer, System.ReadOnlySpan<DynaSharp.Mapping.KeyInputValue!> values) -> void

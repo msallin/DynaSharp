@@ -58,8 +58,8 @@ internal static class WriteRules
     }
 
     /// <summary>
-    /// Marks an update by a generated key, see <see cref="ExpectUpdate(CommandState)"/>. The text of a key gives its inputs back whenever <see cref="KeyInputChanges"/> asks, so the key is
-    /// gone after this, unless an entity can want more than the text holds. Then the state keeps it, which is no box, see <see cref="WriteState.HeldKey"/>, because most of those updates never ask.
+    /// Marks an update by a generated key, see <see cref="ExpectUpdate(CommandState)"/>. An entity with a key of the table made of properties can have <see cref="KeyInputChanges"/> ask
+    /// for an input of it, so the state keeps the key, which is no box, see <see cref="WriteState.HeldKey"/>, because most of those updates never ask. Any other key is gone after this.
     /// </summary>
     /// <typeparam name="TKey">The type of the key.</typeparam>
     /// <param name="state">The state, whose table is the one of the write.</param>
@@ -210,12 +210,13 @@ internal static class WriteRules
             return;
         }
 
+        // Written first: a converter that throws leaves no change of a key input behind for a caller that catches and goes on.
+        state.Expressions.Set<TValue, TConverter>(path, value);
         if (state.Table.Writes?.IsKeyInput(path) == true)
         {
-            state.KeyInputs.Add(path, KeyInputChange.Set, value);
+            var inputs = state.KeyInputs;
+            inputs.Add(path, KeyInputChange.Set, inputs.Values.Of(value));
         }
-
-        state.Expressions.Set<TValue, TConverter>(path, value);
     }
 
     /// <summary>Sets an attribute by its handle if there is a value, and otherwise adds nothing. A value its converter counts as null is none.</summary>

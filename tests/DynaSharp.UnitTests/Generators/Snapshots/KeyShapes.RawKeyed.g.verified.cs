@@ -29,12 +29,12 @@ partial record RawKeyed : __Map.IDynamoDbDiscriminated<global::KeyShapes.RawKeye
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("Id", "APPOINTMENT#{Key:raw}", true, new[] { new __Map.DynamoDbKeyInput("Key", "Key", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Key } : null },
-                new __Map.DynamoDbKeyTemplate("sk", "{Site}#{Day}#{Ref:raw}", true, new[] { new __Map.DynamoDbKeyInput("Site", "Site", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)), new __Map.DynamoDbKeyInput("Day", "Day", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.DateOnly, global::DynaSharp.Serialization.DateOnlyConverter>((global::System.DateOnly)__value)), new __Map.DynamoDbKeyInput("Ref", "Ref", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Site, __parts.Day, __parts.Ref } : null },
-                new __Map.DynamoDbKeyTemplate("byownerpk", "OWNER#{Owner}", false, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner") }, static __values => Keys.ByOwnerPk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("byownersk", "REF#{Ref:raw}", false, new[] { new __Map.DynamoDbKeyInput("Ref", "Ref") }, static __values => Keys.ByOwnerSk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bynotepk", "NOTE#{Note:raw}", false, new[] { new __Map.DynamoDbKeyInput("Note", "Note") }, static __values => Keys.ByNotePk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("byseatsk", "{Seat:d3}#{Ref:raw}", false, new[] { new __Map.DynamoDbKeyInput("Seat", "Seat"), new __Map.DynamoDbKeyInput("Ref", "Ref") }, static __values => Keys.BySeatSk.Format((int)__values[0]!, (string)__values[1]!)),
+                new __Map.DynamoDbKeyTemplate("Id", "APPOINTMENT#{Key:raw}", true, new[] { new __Map.DynamoDbKeyInput("Key", "Key", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "Id"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Key); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "{Site}#{Day}#{Ref:raw}", true, new[] { new __Map.DynamoDbKeyInput("Site", "Site", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())), new __Map.DynamoDbKeyInput("Day", "Day", write: static (writer, __values) => global::DynaSharp.Serialization.DateOnlyConverter.Write(writer, __values[0].As<global::System.DateOnly>())), new __Map.DynamoDbKeyInput("Ref", "Ref", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Site); __parsed[1] = __values.Of(__parts.Day); __parsed[2] = __values.Of(__parts.Ref); return true; } },
+                new __Map.DynamoDbKeyTemplate("byownerpk", "OWNER#{Owner}", false, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner") }, static (writer, __values) => Keys.ByOwnerPk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("byownersk", "REF#{Ref:raw}", false, new[] { new __Map.DynamoDbKeyInput("Ref", "Ref") }, static (writer, __values) => Keys.ByOwnerSk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("bynotepk", "NOTE#{Note:raw}", false, new[] { new __Map.DynamoDbKeyInput("Note", "Note") }, static (writer, __values) => Keys.ByNotePk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("byseatsk", "{Seat:d3}#{Ref:raw}", false, new[] { new __Map.DynamoDbKeyInput("Seat", "Seat"), new __Map.DynamoDbKeyInput("Ref", "Ref") }, static (writer, __values) => Keys.BySeatSk.Write(writer, __values[0].As<int>(), __values[1].As<string>())),
             });
     }
 
@@ -345,6 +345,32 @@ partial record RawKeyed : __Map.IDynamoDbDiscriminated<global::KeyShapes.RawKeye
                 Pk.Write(writer, _0);
                 writer.WriteAttributeName("sk"u8);
                 Sk.Write(writer, _1, _2, _3);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Key")
+                {
+                    return values.Of(_0);
+                }
+
+                if (propertyName == "Site")
+                {
+                    return values.Of(_1);
+                }
+
+                if (propertyName == "Day")
+                {
+                    return values.Of(_2);
+                }
+
+                if (propertyName == "Ref")
+                {
+                    return values.Of(_3);
+                }
+
+                return null;
             }
         }
 
