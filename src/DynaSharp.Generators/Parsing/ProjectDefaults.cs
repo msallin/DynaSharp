@@ -34,7 +34,7 @@ internal sealed class ProjectDefaults
             Table = AttributeReader.Named(defaults, WellKnownNames.TableArgument);
             if (Table is not null && ResourceNames.Problem(Table, "table") is { } problem)
             {
-                _bag.Report(Descriptors.InvalidTableName, Spot.Argument(defaults, WellKnownNames.TableArgument, default), Table, problem);
+                _bag.Report(Descriptors.InvalidTableName, Spot.Argument(defaults, WellKnownNames.TableArgument, Spot.Nowhere), Table, problem);
             }
         }
 
@@ -102,7 +102,7 @@ internal sealed class ProjectDefaults
             return;
         }
 
-        var spot = Spot.Of(attribute, default);
+        var spot = Spot.Of(attribute, Spot.Nowhere);
         var value = attribute.ConstructorArguments[0].Value as ITypeSymbol;
         if (Problem(value) is { } problem)
         {

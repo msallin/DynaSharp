@@ -38,7 +38,7 @@ internal static class RegistryBuilder
             return null;
         }
 
-        var spot = Spot.Of(type, new Spot(string.Empty, default));
+        var spot = Spot.Of(type, Spot.Nowhere);
         return new DiagnosticInfo(Descriptors.NamedLikeEntitiesClass.Id, new EquatableArray<string>([type.ToDisplayString()]), spot.FilePath, spot.Span);
     }
 

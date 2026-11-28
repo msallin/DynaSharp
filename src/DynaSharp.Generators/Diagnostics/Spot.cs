@@ -9,6 +9,9 @@ namespace DynaSharp.Generators;
 /// <param name="Span">The span in that tree.</param>
 internal readonly record struct Spot(string FilePath, TextSpan Span)
 {
+    /// <summary>No place: a diagnostic reported there has no location. The default would have a null path, which no tree has.</summary>
+    public static readonly Spot Nowhere = new(string.Empty, default);
+
     public static Spot Of(Location location) => new(location.SourceTree!.FilePath, location.SourceSpan);
 
     // A symbol from a referenced assembly has only metadata locations.
