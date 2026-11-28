@@ -13,6 +13,10 @@ internal sealed class MixedSchema : DiscriminatorSchema
 {
     private readonly string[] _requiredNames;
 
+    // The attribute and the values of the filter, as a placeholder map holds them.
+    private readonly byte[] _attribute;
+    private readonly byte[][] _discriminators;
+
     /// <summary>Initializes a new instance of the <see cref="MixedSchema"/> class.</summary>
     /// <param name="types">What each type of the combination says about itself, in the order of the type arguments.</param>
     public MixedSchema(params ReadOnlySpan<DynamoDbEntityInfo> types)
@@ -26,6 +30,12 @@ internal sealed class MixedSchema : DiscriminatorSchema
         }
 
         _requiredNames = [.. required];
+        _attribute = TableModel.Encode(Attribute);
+        _discriminators = new byte[Discriminators.Length][];
+        for (var i = 0; i < _discriminators.Length; i++)
+        {
+            _discriminators[i] = TableModel.StringValue(Discriminators[i]);
+        }
     }
 
     /// <summary>Gets what an empty value says when it is asked for what it holds.</summary>
@@ -103,9 +113,9 @@ internal sealed class MixedSchema : DiscriminatorSchema
     {
         var expressions = state.Expressions;
         var text = expressions.StartPending();
-        expressions.Placeholders.AppendName(text, Attribute);
+        expressions.Placeholders.AppendEncodedName(text, _attribute);
         text.Append(" IN ("u8);
-        var discriminators = Discriminators;
+        var discriminators = _discriminators;
         for (var i = 0; i < discriminators.Length; i++)
         {
             if (i > 0)
@@ -113,7 +123,7 @@ internal sealed class MixedSchema : DiscriminatorSchema
                 text.Append(", "u8);
             }
 
-            expressions.Placeholders.AppendValue<string, StringConverter>(text, discriminators[i]);
+            expressions.Placeholders.AppendEncodedValue(text, discriminators[i]);
         }
 
         text.Append((byte)')');
