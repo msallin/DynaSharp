@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -90,8 +91,18 @@ public sealed class LockTable
     /// <exception cref="ArgumentNullException"><paramref name="table"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The <paramref name="options"/> are not valid: see <see cref="LockTableOptions"/>.</exception>
     public LockTable(Table<Item> table, LockTableOptions? options = null)
+        : this(table, options, CoordinationTelemetry.ActivitySource)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="LockTable"/> class with the source of its spans, for the tests of a lock without a listener.</summary>
+    /// <param name="table">The table.</param>
+    /// <param name="options">The options, or <see langword="null"/>.</param>
+    /// <param name="activitySource">The source of the spans.</param>
+    internal LockTable(Table<Item> table, LockTableOptions? options, ActivitySource activitySource)
     {
         ArgumentNullException.ThrowIfNull(table);
+        ActivitySource = activitySource;
         Table = table;
         SortKey = LockItem.SortKeyOf(table);
         Options = Validate(options ?? new LockTableOptions(), table);
@@ -108,6 +119,9 @@ public sealed class LockTable
 
     /// <summary>Gets the sort key of every lock item, or none if <see cref="Table"/> has no sort key.</summary>
     internal AttributeValue SortKey { get; }
+
+    /// <summary>Gets the source of the spans of the locks.</summary>
+    internal ActivitySource ActivitySource { get; }
 
     /// <summary>Gets the clock of the client: waits and the monotonic clock.</summary>
     internal TimeProvider Time { get; }
@@ -456,7 +470,7 @@ public sealed class LockTable
     /// <returns>The lease, or <see langword="null"/> when the wait is over and <paramref name="timeoutThrows"/> is <see langword="false"/>.</returns>
     internal async Task<Lease?> ContendAsync(string name, TimeSpan leaseDuration, TimeSpan? wait, Claim claim, Action? answered, bool timeoutThrows, CancellationToken cancellationToken)
     {
-        using var activity = CoordinationTelemetry.Start(timeoutThrows ? CoordinationTelemetry.AcquireSpan : CoordinationTelemetry.TryAcquireSpan, Table.Name, name);
+        using var activity = CoordinationTelemetry.Start(ActivitySource, timeoutThrows ? CoordinationTelemetry.AcquireSpan : CoordinationTelemetry.TryAcquireSpan, Table.Name, name);
         var waiters = Join(name);
         var partitionKey = LockItem.PartitionKey(name);
         try

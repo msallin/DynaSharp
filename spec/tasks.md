@@ -190,7 +190,6 @@ Tools:
 Perf sweep (2026-11-28), left out on purpose:
 - Map keys of a `Dictionary<string, T>` are not interned in `NameTable.Shared`: they are data of high cardinality and would evict attribute names from its fixed slots.
 - `At` keeps its one concatenation (the path lives in the public `Attr`); generated key builders keep passing strings to `SortKeyCondition`/`PartitionKey<T>` (typed values would widen the public API for one string per query); key-template metadata keeps `object?[]` (once per update, public `Mapping` shape); repeated getter reads in `WriteAttributes` are not hoisted (the JIT inlines auto-properties).
-- Coordination spans build their tags without a `HasListeners()` guard: TUnit listens to every source, so the guard's branch cannot be covered.
 - The fake keeps re-walking the partitions before a Scan's `ExclusiveStartKey` (a `SortedDictionary` cannot seek), keeps `KeySchema.Names` uncached (a record, so a cached array breaks equality under `with`), and parses `RecordedRequest.BodyJson` on each read (a shared `JsonDocument` is not safe to read from several threads).
 - With `ProjectionList.Resolve`, a name counts once per placeholder that stands for it: sized by the map alone, a traced projection repeating a long name overflowed (found in review). The byte switch of the generated dispatch falls back to tests in turn for names that differ in no byte (three enum members stored under one name overflowed the generator's stack).
 

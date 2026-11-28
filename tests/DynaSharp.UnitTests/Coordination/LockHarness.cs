@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using DynaSharp.Coordination;
 using DynaSharp.Testing;
@@ -11,7 +12,7 @@ namespace DynaSharp.UnitTests.Coordination;
 /// </summary>
 internal sealed class LockHarness : IDisposable
 {
-    public LockHarness(bool sortKey = true, int maxAttempts = 1, LockTableOptions? options = null)
+    public LockHarness(bool sortKey = true, int maxAttempts = 1, LockTableOptions? options = null, ActivitySource? activitySource = null)
     {
         TableName = "Locks-" + Guid.NewGuid().ToString("N");
         Fake = new FakeDynamoDb(Clock);
@@ -19,7 +20,7 @@ internal sealed class LockHarness : IDisposable
         Handler = new StubHandler(AnswerAsync);
         Client = StubClient.Create(Handler, options => options with { TimeProvider = Clock, LoggerFactory = Logs, MaxAttempts = maxAttempts });
         Table = Client.Table(TableName, "pk", sortKey ? "sk" : null);
-        Locks = new LockTable(Table, options);
+        Locks = new LockTable(Table, options, activitySource ?? CoordinationTelemetry.ActivitySource);
     }
 
     public string TableName { get; }

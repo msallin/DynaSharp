@@ -208,7 +208,7 @@ public sealed class Lease : IAsyncDisposable
 
         await _ended.CancelAsync().ConfigureAwait(false);
         await _heartbeat.ConfigureAwait(false);
-        using var activity = CoordinationTelemetry.Start(CoordinationTelemetry.ReleaseSpan, Locks.Table.Name, Name, _acquiredIn);
+        using var activity = CoordinationTelemetry.Start(Locks.ActivitySource, CoordinationTelemetry.ReleaseSpan, Locks.Table.Name, Name, _acquiredIn);
         try
         {
             await Locks.Table.RetryOnConflictAsync(_sendRelease, CancellationToken.None, ConflictKind.TransactionConflict).ConfigureAwait(false);
@@ -285,7 +285,7 @@ public sealed class Lease : IAsyncDisposable
             return false;
         }
 
-        using var activity = CoordinationTelemetry.Start(CoordinationTelemetry.RenewSpan, Locks.Table.Name, Name, _acquiredIn);
+        using var activity = CoordinationTelemetry.Start(Locks.ActivitySource, CoordinationTelemetry.RenewSpan, Locks.Table.Name, Name, _acquiredIn);
         var sent = Locks.Time.GetTimestamp();
         try
         {
