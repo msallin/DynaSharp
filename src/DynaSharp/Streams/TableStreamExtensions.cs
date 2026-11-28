@@ -55,7 +55,7 @@ public static class TableStreamExtensions
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(streams);
-        return ReadAsync(table, streams, Check(shardIteratorType, emptyPageDelay, onJoined, onGap), typed: false, cancellationToken);
+        return ReadAsync(table, streams, Check(shardIteratorType, emptyPageDelay, onJoined, onGap), cancellationToken);
     }
 
     /// <summary>
@@ -144,12 +144,23 @@ public static class TableStreamExtensions
         return ReadTypedAsync<TTable, TTypes, TOut>(table, streams, request, skip, cancellationToken);
     }
 
+    // An iterator, so that the table is described, and its stream checked, at the first MoveNextAsync and not at the call.
     private static async IAsyncEnumerable<ShardChangeRecord> ReadAsync<T>(
         Table<T> table,
         DynamoDbStreamsClient streams,
         ReadStreamRequest request,
-        bool typed,
         [EnumeratorCancellation] CancellationToken cancellationToken)
+        where T : IDynamoDbDocument<T>
+    {
+        var streamArn = await StreamArnAsync(table, typed: false, cancellationToken).ConfigureAwait(false);
+        await foreach (var change in streams.ReadStreamAsync(request with { StreamArn = streamArn }, cancellationToken).ConfigureAwait(false))
+        {
+            yield return change;
+        }
+    }
+
+    // The ARN of the stream of the table, which a read needs enabled, and a typed read with both images.
+    private static async Task<string> StreamArnAsync<T>(Table<T> table, bool typed, CancellationToken cancellationToken)
         where T : IDynamoDbDocument<T>
     {
         var description = await table.DescribeTableAsync(cancellationToken).ConfigureAwait(false);
@@ -174,10 +185,7 @@ public static class TableStreamExtensions
                 StreamViewType.NewAndOldImages);
         }
 
-        await foreach (var change in streams.ReadStreamAsync(request with { StreamArn = streamArn }, cancellationToken).ConfigureAwait(false))
-        {
-            yield return change;
-        }
+        return streamArn;
     }
 
     private static ReadStreamRequest Check(ShardIteratorType shardIteratorType, TimeSpan? emptyPageDelay, Action? onJoined, Action<string>? onGap)
@@ -202,7 +210,8 @@ public static class TableStreamExtensions
         where TTable : IDynamoDbDocument<TTable>
         where TTypes : IChangeTypes<TOut>
     {
-        await foreach (var change in ReadAsync(table, streams, request, typed: true, cancellationToken).ConfigureAwait(false))
+        var streamArn = await StreamArnAsync(table, typed: true, cancellationToken).ConfigureAwait(false);
+        await foreach (var change in streams.ReadStreamAsync(request with { StreamArn = streamArn }, cancellationToken).ConfigureAwait(false))
         {
             var count = ChangeTyping.Split<TTypes, TOut>(change, skip, out var first, out var second);
             if (count > 0)

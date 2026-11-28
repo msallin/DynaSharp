@@ -627,7 +627,7 @@ public sealed class DynamoDbStreamsClient : IDisposable
 
     // Null when the iterator expired and may be renewed. A transient failure sends the same iterator again, which returns the same records, so nothing repeats and
     // nothing is skipped; it may have expired during the wait, and then it is renewed as any other.
-    private async Task<GetRecordsResponse?> PageAsync(string iterator, int? limit, bool renewable, ShardRun? run, CancellationToken cancellationToken)
+    private async ValueTask<GetRecordsResponse?> PageAsync(string iterator, int? limit, bool renewable, ShardRun? run, CancellationToken cancellationToken)
     {
         try
         {
