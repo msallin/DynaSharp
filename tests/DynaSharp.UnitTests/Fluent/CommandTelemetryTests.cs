@@ -276,6 +276,30 @@ public sealed class CommandTelemetryTests
     }
 
     [Test]
+    [Arguments(3)]
+    [Arguments(70)]
+    public async Task SendAsync_TransactionOverSeveralTables_TagsEachTableOnceInOrdinalOrder(int tables)
+    {
+        // Arrange (the last tables first, one of them twice, and names that sort by case)
+        using var capture = new ActivityCapture();
+        using var handler = new StubHandler(_ => StubResponse.Json("{}"));
+        using var client = TestClient.Create(handler);
+        var write = client.TransactWrite().Delete(client.Table("t00", "pk"), "b");
+        for (var i = tables - 1; i >= 0; i--)
+        {
+            write = write.Delete(client.Table(i % 2 == 0 ? $"t{i:D2}" : $"T{i:D2}", "pk"), "a");
+        }
+
+        var expected = Enumerable.Range(0, tables).Select(static i => i % 2 == 0 ? $"t{i:D2}" : $"T{i:D2}").Order(StringComparer.Ordinal);
+
+        // Act
+        await write.SendAsync();
+
+        // Assert
+        await Assert.That(string.Join(",", (string[])capture.All.Single().GetTagItem("aws.dynamodb.table_names")!)).IsEqualTo(string.Join(",", expected));
+    }
+
+    [Test]
     public async Task ItemsAsync_QueryOfTwoPages_TagsEachWithTheProjectionAsItWasGiven()
     {
         // Arrange
