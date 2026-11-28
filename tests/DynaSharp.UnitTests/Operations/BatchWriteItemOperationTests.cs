@@ -191,6 +191,19 @@ public sealed class BatchWriteItemOperationTests
     }
 
     [Test]
+    public async Task WriteRequest_RequestItemsNotADictionary_WritesTheWritesOfTheTable()
+    {
+        // Arrange
+        var request = new BatchWriteItemRequest { RequestItems = Request().RequestItems.ToDictionary().AsReadOnly() };
+
+        // Act
+        var json = Write(request);
+
+        // Assert
+        await Assert.That(json).IsEqualTo("""{"RequestItems":{"Users":[{"PutRequest":{"Item":{"pk":{"S":"user-1"}}}}]}}""");
+    }
+
+    [Test]
     public async Task WriteRequest_EverythingSet_WritesInRequestOrder()
     {
         // Arrange

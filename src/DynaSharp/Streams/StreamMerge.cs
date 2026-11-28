@@ -144,7 +144,8 @@ internal sealed class StreamMerge
         try
         {
             // Not tried again: nothing has been read yet, and a setup that does not work, such as a wrong endpoint, shows at once.
-            var (shards, status) = await ShardsAsync(null, null).ConfigureAwait(false);
+            var shards = new List<Shard>();
+            var status = await ShardsAsync(null, null, shards).ConfigureAwait(false);
 
             // A stream that was just enabled can list no shard yet, and ending then would end a reading that the stream has not begun. A shard listed on a
             // later look opened after the start, so it is read from its first record, also under Latest.
@@ -153,7 +154,7 @@ internal sealed class StreamMerge
             {
                 var changed = _client.NextStreamChange?.Invoke();
                 await _client.IdleAsync(_request.EmptyPageDelay > FirstChildLookDelay ? _request.EmptyPageDelay : FirstChildLookDelay, changed, _stop.Token).ConfigureAwait(false);
-                (shards, status) = await ShardsAsync(null, null).ConfigureAwait(false);
+                status = await ShardsAsync(null, null, shards).ConfigureAwait(false);
                 late = true;
             }
 
@@ -364,10 +365,11 @@ internal sealed class StreamMerge
         var filter = new ShardFilter { Type = ShardFilterType.ChildShards, ShardId = shardId };
         var started = known is null ? new HashSet<string>(StringComparer.Ordinal) : new HashSet<string>(known, StringComparer.Ordinal);
         var ended = time.GetTimestamp();
+        var shards = new List<Shard>();
         for (var look = 0; ; look++)
         {
             var changed = _client.NextStreamChange?.Invoke();
-            var (shards, status) = await ShardsAsync(filter, run).ConfigureAwait(false);
+            var status = await ShardsAsync(filter, run, shards).ConfigureAwait(false);
             foreach (var shard in shards)
             {
                 if (string.Equals(shard.ParentShardId, shardId, StringComparison.Ordinal) && started.Add(shard.ShardId!))
@@ -398,10 +400,11 @@ internal sealed class StreamMerge
         }
     }
 
-    // Every page; a shard without an id is no shard to read. The status is the one of the last page. A page that fails transiently is asked for again through the run.
-    private async Task<(List<Shard> Shards, StreamStatus Status)> ShardsAsync(ShardFilter? filter, ShardRun? run)
+    // Every page, into shards, which is cleared first; a shard without an id is no shard to read. Returns the status of the last page. A page that fails transiently is
+    // asked for again through the run.
+    private async Task<StreamStatus> ShardsAsync(ShardFilter? filter, ShardRun? run, List<Shard> shards)
     {
-        var shards = new List<Shard>();
+        shards.Clear();
         var status = StreamStatus.Unknown;
         string? start = null;
         do
@@ -413,11 +416,12 @@ internal sealed class StreamMerge
                 break;
             }
 
-            foreach (var shard in page.Shards)
+            var listed = page.Shards;
+            for (var i = 0; i < listed.Count; i++)
             {
-                if (shard.ShardId is not null)
+                if (listed[i].ShardId is not null)
                 {
-                    shards.Add(shard);
+                    shards.Add(listed[i]);
                 }
             }
 
@@ -426,7 +430,7 @@ internal sealed class StreamMerge
         }
         while (start is not null);
 
-        return (shards, status);
+        return status;
     }
 
     private async Task<DescribeStreamResponse> DescribeAsync(DescribeStreamRequest request, ShardRun? run)

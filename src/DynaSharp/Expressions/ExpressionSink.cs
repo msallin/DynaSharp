@@ -53,14 +53,14 @@ public ref struct ExpressionSink
         where TRight : ICondition
     {
         var start = sink._text.WrittenCount;
-        sink.Text("("u8);
+        sink.Literal("("u8);
         left.Render(ref sink);
         sink.Unwrap(start + 1, group);
-        sink.Text(group == ExpressionGroup.And ? " AND "u8 : " OR "u8);
+        sink.Literal(group == ExpressionGroup.And ? " AND "u8 : " OR "u8);
         var term = sink._text.WrittenCount;
         right.Render(ref sink);
         sink.Unwrap(term, group);
-        sink.Text(")"u8);
+        sink.Literal(")"u8);
         sink._groupStart = start;
         sink._groupEnd = sink._text.WrittenCount;
         sink._group = group;
@@ -77,6 +77,9 @@ public ref struct ExpressionSink
         inner.Render(ref sink);
         sink.Unwrap(term, ExpressionGroup.None);
     }
+
+    // Text of the library, such as " AND " or "begins_with(", which is plain ASCII and needs no look for what to escape.
+    internal readonly void Literal(ReadOnlySpan<byte> utf8Literal) => _text.Append(utf8Literal);
 
     // Takes the parentheses off a term that is the group written last, for a group of this operator or, with None, of any.
     private readonly void Unwrap(int term, ExpressionGroup group)

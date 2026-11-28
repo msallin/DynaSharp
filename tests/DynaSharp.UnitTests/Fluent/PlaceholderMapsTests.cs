@@ -238,15 +238,16 @@ public sealed class PlaceholderMapsTests
     }
 
     [Test]
-    public async Task NameAt_EscapedName_UnescapesWhatTheMapHoldsQuoted()
+    public async Task CopyNameTo_EscapedName_UnescapesWhatTheMapHoldsQuoted()
     {
         // Arrange
         var maps = new PlaceholderMaps(ArrayPool<byte>.Shared);
         using var text = new PooledByteBuffer();
         maps.AppendPath(text, "a\"b");
+        var destination = new char[maps.NameLengthAt(0)];
 
         // Act
-        var name = (maps.NameAt(0), Encoding.UTF8.GetString(maps.QuotedNameAt(0)));
+        var name = (new string(destination, 0, maps.CopyNameTo(0, destination)), Encoding.UTF8.GetString(maps.QuotedNameAt(0)));
 
         // Assert
         await Assert.That(name).IsEqualTo(("a\"b", "\"a\\\"b\""));

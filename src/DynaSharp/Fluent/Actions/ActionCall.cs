@@ -50,9 +50,7 @@ internal readonly struct ActionCall<TOperation, TResponse>(CommandState state, i
 
     public void SetActivityTags(Activity activity)
     {
-        var scan = TableScan.Collecting();
-        state.Actions.AddTables(ref scan);
-        scan.SetTag(activity);
+        activity.SetTag(TelemetryNames.TableNames, state.Actions.TableNames());
     }
 
     public void SetResponseTags(Activity activity, TResponse response)

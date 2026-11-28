@@ -73,6 +73,7 @@ internal sealed class CommandState
     private ActionList? _actions;
     private KeyInputChanges? _keyInputs;
     private HeldKey? _keyHolder;
+    private string? _resolvedProjection;
     private WriteState _write;
     private ReadOptions _read;
     private int _version;
@@ -579,11 +580,19 @@ internal sealed class CommandState
         ReturnCapacity = default;
         ReturnMetrics = default;
         ReturnPath = null;
+        _resolvedProjection = null;
         Array.Clear(_selectedPaths);
         ResponseCapacity = null;
         ItemKeys = null;
         _core.Commands.Return(this);
     }
+
+    /// <summary>
+    /// Writes the projection with its names in place of the placeholders, for the span of a read, see <see cref="ProjectionList.Resolve"/>. A read that goes on for pages
+    /// has the same projection on each, so it is written once.
+    /// </summary>
+    /// <returns>The paths, or <see langword="null"/> if there is no projection.</returns>
+    public string? ResolveProjection() => _resolvedProjection ??= Expressions.Projection.Resolve();
 
     /// <summary>Lets the write go out without looking at the version, which it still advances, see <see cref="WriteState.IgnoreVersion"/>.</summary>
     /// <param name="isUpdate">Whether the write is an update, which advances the version in its expressions.</param>

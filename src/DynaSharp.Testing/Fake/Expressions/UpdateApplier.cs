@@ -27,9 +27,10 @@ internal static class UpdateApplier
     /// <param name="actions">The actions, which the parser checked not to overlap.</param>
     /// <param name="current">The item, or <see langword="null"/> where there is none.</param>
     /// <param name="key">The key of the request.</param>
-    /// <returns>The new item, and the updated paths before and after.</returns>
+    /// <param name="updatedPaths"><see langword="true"/> to give the updated paths, which only <c>UPDATED_OLD</c> and <c>UPDATED_NEW</c> return.</param>
+    /// <returns>The new item, and the updated paths before and after, or <see langword="null"/> for those when not asked for.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c> for an update DynamoDB rejects on this item.</exception>
-    public static (Item NewImage, Item UpdatedOld, Item UpdatedNew) Apply(IReadOnlyList<UpdateAction> actions, Item? current, Item key)
+    public static (Item NewImage, Item? UpdatedOld, Item? UpdatedNew) Apply(IReadOnlyList<UpdateAction> actions, Item? current, Item key, bool updatedPaths)
     {
         foreach (var action in actions)
         {
@@ -67,8 +68,13 @@ internal static class UpdateApplier
             }
         }
 
-        var before = current is null ? [] : Projection.Apply(current, [.. actions.Select(static action => action.Path)]);
-        return (image, before, Projection.Apply(image, updated));
+        if (!updatedPaths)
+        {
+            return (image, null, null);
+        }
+
+        var before = current is null ? [] : new Projection([.. actions.Select(static action => action.Path)]).Apply(current);
+        return (image, before, new Projection(updated).Apply(image));
     }
 
     // Elements past the end of one list are appended in the order of their indexes, not of the expression: SET l[11] = :b, l[10] = :a on a list of two appends :a, then :b

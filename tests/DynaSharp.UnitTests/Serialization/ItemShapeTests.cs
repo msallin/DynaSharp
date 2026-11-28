@@ -9,20 +9,20 @@ public sealed class ItemShapeTests
     private const string Backslash = "\\";
 
     [Test]
-    public async Task HashNames_SameNamesInAnotherOrder_IsEqual()
+    public async Task NameHash_SameNamesInAnotherOrder_IsEqual()
     {
         // Act
-        var hashes = (ItemShape.HashNames(["pk", "sk", "total"]), ItemShape.HashNames(["total", "pk", "sk"]));
+        var hashes = (ItemShape.CreateShared(["pk", "sk", "total"]).NameHash, ItemShape.CreateShared(["total", "pk", "sk"]).NameHash);
 
         // Assert
         await Assert.That(hashes.Item1).IsEqualTo(hashes.Item2);
     }
 
     [Test]
-    public async Task HashNames_NamesDifferingInTheMiddle_Differs()
+    public async Task NameHash_NamesDifferingInTheMiddle_Differs()
     {
         // Act
-        var hashes = (ItemShape.HashNames(["gsi1pk"]), ItemShape.HashNames(["gsi2pk"]));
+        var hashes = (ItemShape.CreateShared(["gsi1pk"]).NameHash, ItemShape.CreateShared(["gsi2pk"]).NameHash);
 
         // Assert
         await Assert.That(hashes.Item1).IsNotEqualTo(hashes.Item2);
@@ -40,7 +40,7 @@ public sealed class ItemShapeTests
         names[^1] = names[0];
 
         // Act
-        var act = () => ItemShape.CreateShared(names, 0);
+        var act = () => ItemShape.CreateShared(names);
 
         // Assert
         await Assert.That(act).ThrowsExactly<JsonException>()
@@ -54,7 +54,7 @@ public sealed class ItemShapeTests
         string[] names = ["a", "b"];
 
         // Act
-        var shape = ItemShape.CreateShared(names, 0);
+        var shape = ItemShape.CreateShared(names);
         names[0] = "changed";
 
         // Assert
@@ -65,7 +65,7 @@ public sealed class ItemShapeTests
     public async Task RetainedBytes_Names_CountsCharactersAndOverhead()
     {
         // Arrange
-        var shape = ItemShape.CreateShared(["ab", "c"], 0);
+        var shape = ItemShape.CreateShared(["ab", "c"]);
 
         // Act
         var bytes = shape.RetainedBytes;
@@ -81,7 +81,7 @@ public sealed class ItemShapeTests
     {
         // Arrange
         var names = Enumerable.Range(0, count).Select(static i => $"name{i}").ToArray();
-        var shape = ItemShape.CreateShared(names, 0);
+        var shape = ItemShape.CreateShared(names);
 
         // Act
         var positions = names.Select(name => shape.Find(name, count)).ToArray();
@@ -132,7 +132,7 @@ public sealed class ItemShapeTests
     public async Task CopyToPrivate_SharedShape_KeepsTheNamesInALongerArrayOfItsOwn()
     {
         // Arrange
-        var shared = ItemShape.CreateShared(["a", "b"], 0);
+        var shared = ItemShape.CreateShared(["a", "b"]);
 
         // Act
         var copy = shared.CopyToPrivate(2, 8);
@@ -145,7 +145,7 @@ public sealed class ItemShapeTests
     public async Task TryOrder_SameNamesInOrder_CopiesTheValues()
     {
         // Arrange
-        var shape = ItemShape.CreateShared(["a", "b"], 0);
+        var shape = ItemShape.CreateShared(["a", "b"]);
         var ordered = new AttributeValue[2];
 
         // Act
@@ -159,7 +159,7 @@ public sealed class ItemShapeTests
     public async Task TryOrder_SameNamesInAnotherOrder_PutsTheValuesInTheOrderOfTheShape()
     {
         // Arrange
-        var shape = ItemShape.CreateShared(["a", "b", "c"], 0);
+        var shape = ItemShape.CreateShared(["a", "b", "c"]);
         var ordered = new AttributeValue[3];
 
         // Act
@@ -173,7 +173,7 @@ public sealed class ItemShapeTests
     public async Task TryOrder_OtherCount_ReturnsFalse()
     {
         // Arrange
-        var shape = ItemShape.CreateShared(["a", "b"], 0);
+        var shape = ItemShape.CreateShared(["a", "b"]);
         var ordered = new AttributeValue[1];
 
         // Act
@@ -187,7 +187,7 @@ public sealed class ItemShapeTests
     public async Task TryOrder_NameTheShapeDoesNotHave_ReturnsFalseAndLeavesNoValueBehind()
     {
         // Arrange (the next candidate gets the same array)
-        var shape = ItemShape.CreateShared(["a", "b"], 0);
+        var shape = ItemShape.CreateShared(["a", "b"]);
         var ordered = new AttributeValue[2];
 
         // Act
@@ -204,7 +204,7 @@ public sealed class ItemShapeTests
     {
         // Arrange (a hash collision between the names of an item and a shape must not let a duplicate through: the counts are equal, and every name is found)
         ArgumentNullException.ThrowIfNull(names);
-        var shape = ItemShape.CreateShared(["a", "b", "c"], 0);
+        var shape = ItemShape.CreateShared(["a", "b", "c"]);
         var ordered = new AttributeValue[3];
 
         // Act
@@ -223,7 +223,7 @@ public sealed class ItemShapeTests
     {
         // Arrange (the last name replaces another in reversed order, so that no position is in order)
         var names = Enumerable.Range(0, count).Select(static i => $"name{i}").ToArray();
-        var shape = ItemShape.CreateShared(names, 0);
+        var shape = ItemShape.CreateShared(names);
         var read = names.AsEnumerable().Reverse().ToArray();
         read[^1] = read[0];
         var values = Enumerable.Range(0, count).Select(static i => (AttributeValue)i).ToArray();
@@ -242,10 +242,12 @@ public sealed class ItemShapeTests
     [Arguments("pk", "pk2", false)]
     [Arguments("Größe", "Größe", true)]
     [Arguments("名前", "名前", true)]
+    [Arguments("Größe", "Grüße", false)]
+    [Arguments("pk", "pö", false)]
     public async Task IsNameAt_Names_ComparesTheText(string stored, string read, bool expected)
     {
         // Arrange
-        var shape = ItemShape.CreateShared([stored], 0);
+        var shape = ItemShape.CreateShared([stored]);
 
         // Act
         var result = IsNameAt(shape, $"\"{read}\"");
@@ -258,7 +260,7 @@ public sealed class ItemShapeTests
     public async Task IsNameAt_EscapedSpellingOfTheName_IsTrue()
     {
         // Arrange
-        var shape = ItemShape.CreateShared(["ab"], 0);
+        var shape = ItemShape.CreateShared(["ab"]);
 
         // Act
         var result = IsNameAt(shape, "\"a" + Backslash + "u0062\"");
@@ -271,7 +273,7 @@ public sealed class ItemShapeTests
     public async Task IsNameAt_RawBytesThatSpellTheNameButEscapeSomethingElse_IsFalse()
     {
         // Arrange (the stored name has two backslashes, the JSON text has them too, but that is the escape of one)
-        var shape = ItemShape.CreateShared(["a" + Backslash + Backslash + "b"], 0);
+        var shape = ItemShape.CreateShared(["a" + Backslash + Backslash + "b"]);
 
         // Act
         var result = IsNameAt(shape, "\"a" + Backslash + Backslash + "b\"");
@@ -285,7 +287,7 @@ public sealed class ItemShapeTests
     {
         // Arrange (the index of a shared shape is built on first use, by whichever threads get there)
         var names = Enumerable.Range(0, 200).Select(static i => $"name{i}").ToArray();
-        var shape = ItemShape.CreateShared(names, 0);
+        var shape = ItemShape.CreateShared(names);
         var failures = 0;
         var threads = Math.Max(Environment.ProcessorCount, 4);
         using var start = new Barrier(threads);

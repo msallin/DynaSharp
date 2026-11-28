@@ -66,6 +66,6 @@ internal static class KeyInputCatalog
     }
 
     private static bool IsFormattable(ITypeSymbol type) =>
-        type.AllInterfaces.Any(static candidate => candidate.ToDisplayString() == FormattableInterface)
-        && type.AllInterfaces.Any(static candidate => candidate.OriginalDefinition.ToDisplayString() == ParsableInterface);
+        type.AllInterfaces.Any(static candidate => AttributeReader.IsNamed(candidate, FormattableInterface))
+        && type.AllInterfaces.Any(static candidate => AttributeReader.IsNamed(candidate.OriginalDefinition, ParsableInterface));
 }

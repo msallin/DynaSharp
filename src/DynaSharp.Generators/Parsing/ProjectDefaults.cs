@@ -1,9 +1,10 @@
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 
 namespace DynaSharp.Generators;
 
 /// <summary>
-/// What <c>[assembly: DynamoDbDefaults]</c> and <c>[assembly: DynamoDbDefaultConverter]</c> say for the mapped types of an assembly. It lives only inside the transform, and it is read for the assembly that declares a type,
+/// What <c>[assembly: DynamoDbDefaults]</c> and <c>[assembly: DynamoDbDefaultConverter]</c> say for the mapped types of an assembly. It never leaves the transform or an analyzer, and it is read for the assembly that declares a type,
 /// so that an analyzer that meets a type from metadata gets the names that type was built with. The transform runs on every compilation change, so an edit of these attributes reaches every model, in any file.
 /// </summary>
 internal sealed class ProjectDefaults
@@ -13,6 +14,9 @@ internal sealed class ProjectDefaults
     private const string DiscriminatorOptOutArgument = "DiscriminatorOptOut";
 
     private const string OmitEmptyArgument = "OmitEmpty";
+
+    // Each compilation has an assembly symbol of its own, so an edit of the attributes is a new key, and every entity of one compilation, as well as the analyzers, reads the same value.
+    private static readonly ConditionalWeakTable<IAssemblySymbol, ProjectDefaults> Cache = new();
 
     private readonly Dictionary<ITypeSymbol, ITypeSymbol> _converters = new(SymbolEqualityComparer.Default);
 
@@ -30,7 +34,7 @@ internal sealed class ProjectDefaults
             Table = AttributeReader.Named(defaults, WellKnownNames.TableArgument);
             if (Table is not null && ResourceNames.Problem(Table, "table") is { } problem)
             {
-                _bag.Report(Descriptors.InvalidTableName, Spot.Argument(defaults, WellKnownNames.TableArgument, default), Table, problem);
+                _bag.Report(Descriptors.InvalidTableName, Spot.Argument(defaults, WellKnownNames.TableArgument, Spot.Nowhere), Table, problem);
             }
         }
 
@@ -49,7 +53,7 @@ internal sealed class ProjectDefaults
     /// <summary>Gets the table of an entity that declares none, or null.</summary>
     public string? Table { get; }
 
-    public static ProjectDefaults Of(IAssemblySymbol assembly) => new(assembly);
+    public static ProjectDefaults Of(IAssemblySymbol assembly) => Cache.GetValue(assembly, static key => new ProjectDefaults(key));
 
     /// <summary>What is wrong with the attributes, as one value, or nothing for what has no problem, which is how a clean compilation stays out of the diagnostic path.</summary>
     /// <param name="assembly">The assembly of the compilation.</param>
@@ -98,7 +102,7 @@ internal sealed class ProjectDefaults
             return;
         }
 
-        var spot = Spot.Of(attribute, default);
+        var spot = Spot.Of(attribute, Spot.Nowhere);
         var value = attribute.ConstructorArguments[0].Value as ITypeSymbol;
         if (Problem(value) is { } problem)
         {

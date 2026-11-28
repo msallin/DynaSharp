@@ -116,56 +116,74 @@ partial record RawKeyed : __Map.IDynamoDbDiscriminated<global::KeyShapes.RawKeye
                 switch (name.Length)
                 {
                     case 3:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Day"u8))
+                        switch (name[0])
                         {
-                            attribute = "Day";
-                            fields.Day = reader.ReadAttribute<global::System.DateOnly, global::DynaSharp.Serialization.DateOnlyConverter>();
-                            fields.Day__set = true;
-                            continue;
-                        }
+                            case (byte)'D':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Day"u8))
+                                {
+                                    attribute = "Day";
+                                    fields.Day = reader.ReadAttribute<global::System.DateOnly, global::DynaSharp.Serialization.DateOnlyConverter>();
+                                    fields.Day__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Key"u8))
-                        {
-                            attribute = "Key";
-                            fields.Key = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Key__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'K':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Key"u8))
+                                {
+                                    attribute = "Key";
+                                    fields.Key = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Key__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Ref"u8))
-                        {
-                            attribute = "Ref";
-                            fields.Ref = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Ref__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'R':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Ref"u8))
+                                {
+                                    attribute = "Ref";
+                                    fields.Ref = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Ref__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Note"u8))
+                        switch (name[1])
                         {
-                            attribute = "Note";
-                            fields.Note = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Note__set = true;
-                            continue;
-                        }
+                            case (byte)'e':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Seat"u8))
+                                {
+                                    attribute = "Seat";
+                                    fields.Seat = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
+                                    fields.Seat__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Seat"u8))
-                        {
-                            attribute = "Seat";
-                            fields.Seat = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
-                            fields.Seat__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'i':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Site"u8))
+                                {
+                                    attribute = "Site";
+                                    fields.Site = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Site__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Site"u8))
-                        {
-                            attribute = "Site";
-                            fields.Site = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Site__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'o':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Note"u8))
+                                {
+                                    attribute = "Note";
+                                    fields.Note = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Note__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "Owner"u8))
@@ -896,20 +914,7 @@ partial record RawKeyed : __Map.IDynamoDbDiscriminated<global::KeyShapes.RawKeye
             public static string Prefix() => "REF#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("REF#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "REF#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());

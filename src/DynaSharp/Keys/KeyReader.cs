@@ -79,7 +79,7 @@ public ref struct KeyReader
     public bool TryReadUtf8Value(scoped ReadOnlySpan<byte> delimiters, out ReadOnlySpan<byte> value)
     {
         var segment = Segment(delimiters);
-        if (KeyText.Inspect(segment, delimiters, IsWholeKey(delimiters)) != SegmentProblem.None)
+        if (KeyText.Inspect(segment, delimiters: default, IsWholeKey(delimiters)) != SegmentProblem.None)
         {
             value = default;
             return false;
@@ -317,7 +317,7 @@ public ref struct KeyReader
     {
         value = default;
         var segment = Segment(delimiters);
-        if (KeyText.Inspect(segment, delimiters, IsWholeKey(delimiters)) != SegmentProblem.None
+        if (KeyText.Inspect(segment, delimiters: default, IsWholeKey(delimiters)) != SegmentProblem.None
             || !T.TryParse(segment, CultureInfo.InvariantCulture, out var parsed)
             || !FormatsAs(parsed, segment))
         {
@@ -372,6 +372,7 @@ public ref struct KeyReader
     private readonly bool IsWholeKey(scoped ReadOnlySpan<byte> delimiters) => _remaining.Length == _length && delimiters.IsEmpty;
 
     // Everything up to the first delimiter, or to the end.
+    // Cut at the first delimiter, so a segment holds none and is inspected without them.
     private readonly ReadOnlySpan<byte> Segment(scoped ReadOnlySpan<byte> delimiters)
     {
         var end = _remaining.IndexOfAny(delimiters);

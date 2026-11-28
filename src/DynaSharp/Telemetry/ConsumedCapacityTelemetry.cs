@@ -27,14 +27,13 @@ internal static class ConsumedCapacityTelemetry
     {
         var documents = new string[capacities.Count];
         var buffer = new ArrayBufferWriter<byte>();
+        using var json = new Utf8JsonWriter(buffer);
         for (var i = 0; i < documents.Length; i++)
         {
             buffer.ResetWrittenCount();
-            using (var json = new Utf8JsonWriter(buffer))
-            {
-                WriteConsumedCapacity(json, capacities[i]);
-            }
-
+            json.Reset();
+            WriteConsumedCapacity(json, capacities[i]);
+            json.Flush();
             documents[i] = Encoding.UTF8.GetString(buffer.WrittenSpan);
         }
 

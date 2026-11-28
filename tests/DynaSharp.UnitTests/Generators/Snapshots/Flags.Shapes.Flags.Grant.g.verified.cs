@@ -79,30 +79,39 @@ partial class Grant : __Map.IDynamoDbDocument<global::Shapes.Flags.Grant>
                 switch (name.Length)
                 {
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Each"u8))
+                        switch (name[0])
                         {
-                            attribute = "Each";
-                            fields.Each = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::Shapes.Flags.Rights>, global::DynaSharp.Serialization.HashSetConverter<global::Shapes.Flags.Rights, Shapes_Flags_RightsConverter>>();
-                            fields.Each__set = true;
-                            continue;
-                        }
+                            case (byte)'E':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Each"u8))
+                                {
+                                    attribute = "Each";
+                                    fields.Each = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::Shapes.Flags.Rights>, global::DynaSharp.Serialization.HashSetConverter<global::Shapes.Flags.Rights, Shapes_Flags_RightsConverter>>();
+                                    fields.Each__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "None"u8))
-                        {
-                            attribute = "None";
-                            fields.None = reader.ReadAttribute<global::Shapes.Flags.Nothing?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.Flags.Nothing, Shapes_Flags_NothingConverter>>();
-                            fields.None__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'N':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "None"u8))
+                                {
+                                    attribute = "None";
+                                    fields.None = reader.ReadAttribute<global::Shapes.Flags.Nothing?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.Flags.Nothing, Shapes_Flags_NothingConverter>>();
+                                    fields.None__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Wide"u8))
-                        {
-                            attribute = "Wide";
-                            fields.Wide = reader.ReadAttribute<global::Shapes.Flags.Wide?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.Flags.Wide, Shapes_Flags_WideConverter>>();
-                            fields.Wide__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'W':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Wide"u8))
+                                {
+                                    attribute = "Wide";
+                                    fields.Wide = reader.ReadAttribute<global::Shapes.Flags.Wide?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.Flags.Wide, Shapes_Flags_WideConverter>>();
+                                    fields.Wide__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "Color"u8))
@@ -115,38 +124,49 @@ partial class Grant : __Map.IDynamoDbDocument<global::Shapes.Flags.Grant>
 
                         break;
                     case 6:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Colors"u8))
+                        switch (name[0])
                         {
-                            attribute = "Colors";
-                            fields.Colors = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::Shapes.Flags.Color>, global::DynaSharp.Serialization.HashSetConverter<global::Shapes.Flags.Color, Shapes_Flags_ColorConverter>>();
-                            fields.Colors__set = true;
-                            continue;
-                        }
+                            case (byte)'C':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Colors"u8))
+                                {
+                                    attribute = "Colors";
+                                    fields.Colors = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::Shapes.Flags.Color>, global::DynaSharp.Serialization.HashSetConverter<global::Shapes.Flags.Color, Shapes_Flags_ColorConverter>>();
+                                    fields.Colors__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Others"u8))
-                        {
-                            attribute = "Others";
-                            fields.Others = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlySet<global::Shapes.Flags.Color>?, global::DynaSharp.Serialization.NullableReferenceConverter<global::System.Collections.Generic.IReadOnlySet<global::Shapes.Flags.Color>, global::DynaSharp.Serialization.ReadOnlySetConverter<global::Shapes.Flags.Color, Shapes_Flags_ColorConverter>>>();
-                            fields.Others__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'O':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Others"u8))
+                                {
+                                    attribute = "Others";
+                                    fields.Others = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlySet<global::Shapes.Flags.Color>?, global::DynaSharp.Serialization.NullableReferenceConverter<global::System.Collections.Generic.IReadOnlySet<global::Shapes.Flags.Color>, global::DynaSharp.Serialization.ReadOnlySetConverter<global::Shapes.Flags.Color, Shapes_Flags_ColorConverter>>>();
+                                    fields.Others__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Rights"u8))
-                        {
-                            attribute = "Rights";
-                            fields.Rights = reader.ReadAttribute<global::Shapes.Flags.Rights, Shapes_Flags_RightsConverter>();
-                            fields.Rights__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'R':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Rights"u8))
+                                {
+                                    attribute = "Rights";
+                                    fields.Rights = reader.ReadAttribute<global::Shapes.Flags.Rights, Shapes_Flags_RightsConverter>();
+                                    fields.Rights__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Sparse"u8))
-                        {
-                            attribute = "Sparse";
-                            fields.Sparse = reader.ReadAttribute<global::System.Collections.Generic.List<global::Shapes.Flags.Color?>, global::DynaSharp.Serialization.ListConverter<global::Shapes.Flags.Color?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.Flags.Color, Shapes_Flags_ColorConverter>>>();
-                            fields.Sparse__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'S':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Sparse"u8))
+                                {
+                                    attribute = "Sparse";
+                                    fields.Sparse = reader.ReadAttribute<global::System.Collections.Generic.List<global::Shapes.Flags.Color?>, global::DynaSharp.Serialization.ListConverter<global::Shapes.Flags.Color?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.Flags.Color, Shapes_Flags_ColorConverter>>>();
+                                    fields.Sparse__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                 }
 

@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace DynaSharp.Testing.Fake;
 
 /// <summary>
@@ -17,14 +15,35 @@ internal static class Segments
     /// <returns>A segment from 0 to <paramref name="totalSegments"/> - 1.</returns>
     public static int Of(AttributeValue partition, int totalSegments)
     {
+        if (totalSegments == 1)
+        {
+            return 0;
+        }
+
         // FNV-1a over the bytes of the value. A number is in its canonical text, so equal numbers hash alike.
-        var bytes = partition.Type == AttributeType.Binary ? partition.AsBinary().Span : Encoding.UTF8.GetBytes(partition.Type == AttributeType.String ? partition.AsString() : partition.AsNumber());
+        if (partition.Type == AttributeType.Binary)
+        {
+            return (int)(Hash(OffsetBasis, partition.AsBinary().Span) % (uint)totalSegments);
+        }
+
+        // Rune by rune, as Encoding.UTF8 encodes the text: a lone surrogate is the replacement character there and here.
         var hash = OffsetBasis;
+        Span<byte> bytes = stackalloc byte[4];
+        foreach (var rune in (partition.Type == AttributeType.String ? partition.AsString() : partition.AsNumber()).EnumerateRunes())
+        {
+            hash = Hash(hash, bytes[..rune.EncodeToUtf8(bytes)]);
+        }
+
+        return (int)(hash % (uint)totalSegments);
+    }
+
+    private static uint Hash(uint hash, ReadOnlySpan<byte> bytes)
+    {
         foreach (var b in bytes)
         {
             hash = (hash ^ b) * Prime;
         }
 
-        return (int)(hash % (uint)totalSegments);
+        return hash;
     }
 }

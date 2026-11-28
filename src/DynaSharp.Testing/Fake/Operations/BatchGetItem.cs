@@ -102,10 +102,19 @@ internal static class BatchGetItem
     }
 
     // The key as the request writes it, {"pk":{"N":"1.0"}} as "pk N 1.0": what tells a key that comes twice from another form of the same number.
-    private static string AsWritten(JsonElement key) =>
-        string.Join('\n', key.EnumerateObject().OrderBy(static attribute => attribute.Name, StringComparer.Ordinal).Select(static attribute =>
+    // ReadKey took the key before, so each attribute has one value, a string.
+    private static string AsWritten(JsonElement key)
+    {
+        var attributes = new List<(string Name, string Text)>(2);
+        foreach (var attribute in key.EnumerateObject())
         {
-            var value = attribute.Value.EnumerateObject().Single();
-            return $"{attribute.Name} {value.Name} {value.Value.GetString()}";
-        }));
+            foreach (var value in attribute.Value.EnumerateObject())
+            {
+                attributes.Add((attribute.Name, attribute.Name + " " + value.Name + " " + value.Value.GetString()));
+            }
+        }
+
+        attributes.Sort(static (x, y) => string.CompareOrdinal(x.Name, y.Name));
+        return attributes.Count == 1 ? attributes[0].Text : attributes[0].Text + "\n" + attributes[1].Text;
+    }
 }

@@ -11,7 +11,8 @@ namespace DynaSharp.Credentials;
 /// <remarks>
 /// <para>
 /// The same <see cref="AwsCredentials"/> instance is returned until a refresh produces new ones, because the signer caches
-/// its derived key per instance. With 15 minutes or more left, a call costs one clock read.
+/// its derived key per instance. A call that only returns the current credentials, which is every call but one per refresh outside the
+/// mandatory period, costs one clock read and takes no lock.
 /// </para>
 /// <para>
 /// With less than 15 minutes left (advisory period) a fetch starts in the background and every caller keeps using the current
@@ -61,6 +62,7 @@ internal sealed class RefreshingCredentialsCache
 
     // Written under _gate, read without it on the fast path.
     private AwsCredentials? _current;
+    private Serving? _serving;
     private TaskCompletionSource<FetchResult>? _flight;
     private DateTimeOffset _nextAdvisoryFetch;
 
@@ -97,10 +99,11 @@ internal sealed class RefreshingCredentialsCache
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public ValueTask<CredentialsOutcome> GetAsync(CancellationToken cancellationToken)
     {
-        var current = Volatile.Read(ref _current);
-        return current is not null && !ExpiresWithin(current, _timeProvider.GetUtcNow(), AdvisoryWindow)
-            ? ValueTask.FromResult(CredentialsOutcome.Found(current))
-            : GetSlowAsync(cancellationToken);
+        var serving = Volatile.Read(ref _serving);
+        var now = _timeProvider.GetUtcNow();
+        return serving is not null && now.UtcTicks < serving.UntilTicks
+            ? ValueTask.FromResult(CredentialsOutcome.Found(serving.Credentials))
+            : GetSlowAsync(now, cancellationToken);
     }
 
     /// <summary>Forgets credentials the service rejected, whatever their expiration says. Nothing is fetched here: that is the next <see cref="GetAsync"/>.</summary>
@@ -115,6 +118,7 @@ internal sealed class RefreshingCredentialsCache
             }
 
             _current = null;
+            _serving = null;
         }
 
         CredentialsLog.ExpiredCredentialsDropped(_logger, _source);
@@ -127,11 +131,39 @@ internal sealed class RefreshingCredentialsCache
     private bool IsMandatory(AwsCredentials? current, DateTimeOffset now) =>
         current is null || (ExpiresWithin(current, now, MandatoryWindow) && now >= _shortLeaseUntil);
 
-    private async ValueTask<CredentialsOutcome> GetSlowAsync(CancellationToken cancellationToken)
+    // Called under _gate, after every change of what GetSlowAsync would do. The fast path serves _current until the first instant at which
+    // GetSlowAsync would do anything but return it: the end of the period before the advisory one, then the next advisory fetch, unless one
+    // runs, and the start of the mandatory period.
+    private void PublishServing()
+    {
+        if (_current is not { } current)
+        {
+            _serving = null;
+            return;
+        }
+
+        long until;
+        if (current.Expiration is not { } expiration)
+        {
+            until = long.MaxValue;
+        }
+        else
+        {
+            // ExpiresWithin is strict, so the bounds are the first ticks at which the period has begun.
+            var advisoryStart = (expiration - AdvisoryWindow).UtcTicks + 1;
+            var mandatoryStart = Math.Max((expiration - MandatoryWindow).UtcTicks + 1, _shortLeaseUntil.UtcTicks);
+            var advisoryEnd = _flight is null ? Math.Min(_nextAdvisoryFetch.UtcTicks, mandatoryStart) : mandatoryStart;
+            until = Math.Max(advisoryStart, advisoryEnd);
+        }
+
+        // One object, so that the fast path never pairs credentials with the window of others.
+        Volatile.Write(ref _serving, new Serving(current, until));
+    }
+
+    private async ValueTask<CredentialsOutcome> GetSlowAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var now = _timeProvider.GetUtcNow();
         AwsCredentials? current;
         bool mandatory;
         bool startsFlight;
@@ -152,8 +184,13 @@ internal sealed class RefreshingCredentialsCache
             }
 
             startsFlight = _flight is null;
-            _flight ??= new TaskCompletionSource<FetchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-            flight = _flight;
+            if (startsFlight)
+            {
+                _flight = new TaskCompletionSource<FetchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+                PublishServing();
+            }
+
+            flight = _flight!;
         }
 
         if (startsFlight)
@@ -221,6 +258,7 @@ internal sealed class RefreshingCredentialsCache
                 }
 
                 _flight = null;
+                PublishServing();
             }
 
             // Failing to get the very first credentials is reported to the caller, not logged.
@@ -262,6 +300,8 @@ internal sealed class RefreshingCredentialsCache
             // Nothing to do: the failure of the refresh is reported to the callers that wait for it, and this is only the log of it.
         }
     }
+
+    private sealed record Serving(AwsCredentials Credentials, long UntilTicks);
 
     // Outcome means nothing when Error is set.
     private sealed record FetchResult(CredentialsOutcome Outcome, Exception? Error);

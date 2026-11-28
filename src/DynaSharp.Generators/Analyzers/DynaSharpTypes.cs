@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 
 namespace DynaSharp.Generators;
@@ -8,6 +9,10 @@ internal static class DynaSharpTypes
     private const string RootNamespace = "DynaSharp";
 
     private const string MixedType = "Mixed";
+
+    private const string AttributeSuffix = "Attribute";
+
+    private static readonly ConditionalWeakTable<IAssemblySymbol, HashSet<string>> DeclaredNames = new();
 
     /// <summary>Whether a type is in the namespace of the library or below it.</summary>
     /// <param name="type">The type.</param>
@@ -56,6 +61,54 @@ internal static class DynaSharpTypes
     public static bool IsCommand(ITypeSymbol? type) => type is ITypeParameterSymbol parameter
         ? parameter.AllowsRefLikeType && parameter.ConstraintTypes.Any(constraint => IsFluentOver(constraint, parameter))
         : type is { IsRefLikeType: true } && IsInRootNamespace(type);
+
+    /// <summary>
+    /// The names of the types and members that the namespaces of the library declare, in the compilation and in each assembly it references, so that a callback can pass over a name that is none
+    /// of them before it asks the semantic model. A generic attribute is also there by the name it is applied with, without <c>Attribute</c>.
+    /// </summary>
+    /// <param name="compilation">The compilation.</param>
+    /// <returns>The names.</returns>
+    public static HashSet<string> NamesDeclared(Compilation compilation)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Add(compilation.Assembly))
+        {
+            names.UnionWith(DeclaredNames.GetValue(assembly, NamesDeclaredBy));
+        }
+
+        return names;
+    }
+
+    private static HashSet<string> NamesDeclaredBy(IAssemblySymbol assembly)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var root in assembly.GlobalNamespace.GetNamespaceMembers())
+        {
+            if (root.Name == RootNamespace)
+            {
+                AddNames(root, names);
+            }
+        }
+
+        return names;
+    }
+
+    private static void AddNames(INamespaceOrTypeSymbol container, HashSet<string> names)
+    {
+        foreach (var member in container.GetMembers())
+        {
+            names.Add(member.Name);
+            if (member is INamespaceOrTypeSymbol inner)
+            {
+                if (inner is INamedTypeSymbol && member.Name.EndsWith(AttributeSuffix, StringComparison.Ordinal))
+                {
+                    names.Add(member.Name.Substring(0, member.Name.Length - AttributeSuffix.Length));
+                }
+
+                AddNames(inner, names);
+            }
+        }
+    }
 
     private static bool IsFluentOver(ITypeSymbol constraint, ITypeParameterSymbol parameter) =>
         constraint is INamedTypeSymbol { TypeArguments.Length: 1 } generic && SymbolEqualityComparer.Default.Equals(generic.TypeArguments[0], parameter) && IsInRootNamespace(constraint);

@@ -15,8 +15,8 @@ public sealed class CommandAllocationTests
     private const string PartitionKey = "USER#4f9c2a7e-0b1d-4c3e-9a8f-6d5e4c3b2a19";
     private const string SortKey = "ORDER#2026-10-31T12:34:56.789Z";
     private const int Rounds = 2000;
-    private const long StoredInputsBytes = 880;
-    private const long HeldInputsBytes = 688;
+    private const long StoredInputsBytes = 512;
+    private const long HeldInputsBytes = 136;
 
     [Test]
     public async Task Build_UpdateWithInterpolatedCondition_AllocatesNothing()

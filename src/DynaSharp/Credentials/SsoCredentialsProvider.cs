@@ -50,6 +50,7 @@ public sealed class SsoCredentialsProvider : IRefreshableCredentialsProvider
     private readonly Settings _settings;
     private readonly CredentialsDependencies _dependencies;
     private readonly ILogger _logger;
+    private readonly string _sourceName;
     private readonly RefreshingCredentialsCache _cache;
     private readonly UnencryptedEndpointWarning _unencrypted;
 
@@ -76,10 +77,9 @@ public sealed class SsoCredentialsProvider : IRefreshableCredentialsProvider
         _dependencies = dependencies;
         _logger = dependencies.LoggerFactory.CreateLogger<SsoCredentialsProvider>();
         _unencrypted = new UnencryptedEndpointWarning(_logger, CredentialsLog.UnencryptedSsoEndpoint);
-        _cache = new RefreshingCredentialsCache(SourceName, dependencies.TimeProvider, _logger, FetchAsync);
+        _sourceName = $"SSO role {settings.RoleName} in the account {settings.AccountId}";
+        _cache = new RefreshingCredentialsCache(_sourceName, dependencies.TimeProvider, _logger, FetchAsync);
     }
-
-    private string SourceName => $"SSO role {_settings.RoleName} in the account {_settings.AccountId}";
 
     // The session, or the start URL of the older form: what names the token, in messages.
     private string TokenName => _settings.SessionName is { } session ? $"the sso-session '{session}'" : $"the start URL {_settings.StartUrl}";
@@ -92,11 +92,8 @@ public sealed class SsoCredentialsProvider : IRefreshableCredentialsProvider
     /// refresh period, the failure of a refresh is thrown as well.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await _cache.GetAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials(SourceName);
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(cancellationToken), _sourceName);
 
     /// <summary>Drops credentials that DynamoDB rejected as expired, so that the next <see cref="GetCredentialsAsync"/> asks the portal again. A client does this by itself.</summary>
     /// <param name="rejected">The instance that was rejected. Any other than the current one has been replaced already, and is ignored.</param>

@@ -48,6 +48,11 @@ internal struct PlaceholderMaps
         _valueSlices = new Slice[FirstSliceCapacity];
     }
 
+    /// <summary>Gets the number of bytes a name takes in the map, which is at least its number of characters unescaped.</summary>
+    /// <param name="index">The number of the placeholder.</param>
+    /// <returns>The length of the name as the map holds it, without its quotes.</returns>
+    public readonly int NameLengthAt(int index) => _nameSlices[index].Length;
+
     /// <summary>Writes a document path as placeholders, reusing the placeholder of a name that occurred before.</summary>
     /// <remarks>
     /// <c>address.city</c> becomes <c>#n0.#n1</c>, <c>lines[2].sku</c> becomes <c>#n2[2].#n3</c>, <c>matrix[0][1]</c> becomes <c>#n4[0][1]</c>. <c>PathSyntax</c> of the analyzer is a copy of this.
@@ -107,12 +112,13 @@ internal struct PlaceholderMaps
     /// </summary>
     /// <param name="text">The expression text.</param>
     /// <param name="name">The attribute name.</param>
-    public void AppendName(PooledByteBuffer text, ReadOnlySpan<char> name)
+    /// <returns>The number of its placeholder.</returns>
+    public int AppendName(PooledByteBuffer text, ReadOnlySpan<char> name)
     {
         var mark = _names.WrittenCount;
         var start = StartName();
         WireJson.AppendEncoded(_names, name);
-        EndName(text, mark, start);
+        return EndName(text, mark, start);
     }
 
     /// <summary>Writes a name that is encoded for a JSON string already as a placeholder, such as a name of a key in a request.</summary>
@@ -171,15 +177,16 @@ internal struct PlaceholderMaps
     /// <returns>The number of its placeholder, or -1 if the name has none.</returns>
     public readonly int IndexOfName(ReadOnlySpan<byte> encoded) => Find(_nameSlices, _nameCount, _names.WrittenSpan, encoded);
 
-    /// <summary>Gets the name of a placeholder.</summary>
+    /// <summary>Writes the name of a placeholder, unescaped.</summary>
     /// <param name="index">The number of the placeholder.</param>
-    /// <returns>The attribute name, unescaped.</returns>
-    public readonly string NameAt(int index)
+    /// <param name="destination">Where the name goes, room for <see cref="NameLengthAt"/> characters at least.</param>
+    /// <returns>The number of characters written.</returns>
+    public readonly int CopyNameTo(int index, Span<char> destination)
     {
         // The slice sits between its quotes, so it is a JSON string that a reader can unescape.
         var reader = new Utf8JsonReader(QuotedNameAt(index));
         reader.Read();
-        return reader.GetString()!;
+        return reader.CopyString(destination);
     }
 
     /// <summary>Gets the name of a placeholder as the map holds it.</summary>
@@ -283,7 +290,7 @@ internal struct PlaceholderMaps
         return names.WrittenCount;
     }
 
-    private void EndName(PooledByteBuffer text, int mark, int start)
+    private int EndName(PooledByteBuffer text, int mark, int start)
     {
         var names = _names;
         var written = names.WrittenSpan;
@@ -301,6 +308,7 @@ internal struct PlaceholderMaps
 
         text.Append("#n"u8);
         text.AppendNumber(index);
+        return index;
     }
 
     // ,":v3":{"S":"open"}

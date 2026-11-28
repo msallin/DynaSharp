@@ -61,11 +61,8 @@ internal sealed class ProcessCredentialsProvider : IRefreshableCredentialsProvid
     }
 
     /// <inheritdoc/>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await _cache.GetAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials(_source);
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(cancellationToken), _source);
 
     /// <inheritdoc/>
     public bool TryInvalidate(AwsCredentials rejected)

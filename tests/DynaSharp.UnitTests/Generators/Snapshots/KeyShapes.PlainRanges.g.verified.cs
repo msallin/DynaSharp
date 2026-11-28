@@ -131,30 +131,39 @@ partial record PlainRanges : __Map.IDynamoDbDiscriminated<global::KeyShapes.Plai
 
                         break;
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Note"u8))
+                        switch (name[0])
                         {
-                            attribute = "Note";
-                            fields.Note = reader.ReadAttribute<string, global::KeyShapes.SecretConverter>();
-                            fields.Note__set = true;
-                            continue;
-                        }
+                            case (byte)'N':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Note"u8))
+                                {
+                                    attribute = "Note";
+                                    fields.Note = reader.ReadAttribute<string, global::KeyShapes.SecretConverter>();
+                                    fields.Note__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Plan"u8))
-                        {
-                            attribute = "Plan";
-                            fields.Plan = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
-                            fields.Plan__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'P':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Plan"u8))
+                                {
+                                    attribute = "Plan";
+                                    fields.Plan = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
+                                    fields.Plan__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Wait"u8))
-                        {
-                            attribute = "Wait";
-                            fields.Wait = reader.ReadAttribute<global::System.TimeSpan, global::DynaSharp.Serialization.TimeSpanConverter>();
-                            fields.Wait__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'W':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Wait"u8))
+                                {
+                                    attribute = "Wait";
+                                    fields.Wait = reader.ReadAttribute<global::System.TimeSpan, global::DynaSharp.Serialization.TimeSpanConverter>();
+                                    fields.Wait__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))

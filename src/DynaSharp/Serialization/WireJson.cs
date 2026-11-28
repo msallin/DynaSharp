@@ -33,10 +33,19 @@ internal static class WireJson
     // Not IndexOfAnyInRange, which boxes until the JIT has optimized it, and this runs on every string of an item.
     private static readonly SearchValues<char> Surrogates = SearchValues.Create(AllSurrogates());
 
+    // The buffer and writer of Render, kept per thread: a stream record or a converter check renders a value per call.
+    [ThreadStatic]
+    private static RenderScratch? _renderScratch;
+
     /// <summary>Determines whether text goes into a JSON string as it is, one byte per character.</summary>
     /// <param name="text">The text.</param>
     /// <returns><see langword="true"/> if the writer would not change the text.</returns>
     internal static bool IsPlain(ReadOnlySpan<char> text) => !text.ContainsAnyExcept(PlainCharacters);
+
+    /// <summary>Determines whether UTF-8 text goes into a JSON string as it is.</summary>
+    /// <param name="utf8Text">The text.</param>
+    /// <returns><see langword="true"/> if the writer would not change the text.</returns>
+    internal static bool IsPlain(ReadOnlySpan<byte> utf8Text) => !utf8Text.ContainsAnyExcept(PlainBytes);
 
     /// <summary>
     /// Rejects text that is not valid UTF-16. <see cref="Utf8JsonWriter"/> turns a lone surrogate into U+FFFD without a word, so the value that is stored would not be the value that was
@@ -75,13 +84,13 @@ internal static class WireJson
     /// <param name="utf8Text">The text.</param>
     internal static void AppendEncoded(PooledByteBuffer output, ReadOnlySpan<byte> utf8Text)
     {
-        if (utf8Text.ContainsAnyExcept(PlainBytes))
+        if (IsPlain(utf8Text))
         {
-            output.Append(JsonEncodedText.Encode(utf8Text, WriterOptions.Encoder).EncodedUtf8Bytes);
+            output.Append(utf8Text);
         }
         else
         {
-            output.Append(utf8Text);
+            output.Append(JsonEncodedText.Encode(utf8Text, WriterOptions.Encoder).EncodedUtf8Bytes);
         }
     }
 
@@ -90,28 +99,32 @@ internal static class WireJson
     /// <returns>The writer. Dispose it (or call <see cref="Utf8JsonWriter.Flush"/>) before reading the output.</returns>
     internal static Utf8JsonWriter CreateWriter(IBufferWriter<byte> output) => new(output, WriterOptions);
 
-    /// <summary>Writes JSON into a pooled buffer, for a value that is written in one form and read back in another.</summary>
+    /// <summary>Writes JSON into a buffer of the thread, for a value that is written in one form and read back in another.</summary>
     /// <typeparam name="TState">The type of the state.</typeparam>
     /// <param name="state">What the JSON is written from.</param>
     /// <param name="write">Writes the JSON.</param>
-    /// <param name="initialCapacity">The minimum initial capacity of the buffer in bytes.</param>
-    /// <returns>The buffer, flushed. The caller reads it and disposes it.</returns>
-    internal static PooledByteBuffer Render<TState>(ref TState state, JsonWrite<TState> write, int initialCapacity = 256)
+    /// <param name="sizeHint">The bytes the JSON likely takes, which the buffer makes room for at once.</param>
+    /// <returns>The JSON, flushed. The caller reads it and disposes it, after which it is gone.</returns>
+    internal static RenderedJson Render<TState>(ref TState state, JsonWrite<TState> write, int sizeHint = 256)
         where TState : allows ref struct
     {
-        var buffer = new PooledByteBuffer(initialCapacity);
+        // Taken out of the slot while in use, so that a render inside write gets its own.
+        var scratch = _renderScratch ?? new RenderScratch();
+        _renderScratch = null;
         try
         {
-            using var json = CreateWriter(buffer);
-            write(json, ref state);
+            scratch.Json.Reset();
+            scratch.Buffer.Reserve(sizeHint);
+            write(scratch.Json, ref state);
+            scratch.Json.Flush();
         }
         catch
         {
-            buffer.Dispose();
+            scratch.Return();
             throw;
         }
 
-        return buffer;
+        return new RenderedJson(scratch);
     }
 
     /// <summary>Writes JSON into a <see cref="JsonElement"/> that owns its memory.</summary>
@@ -152,5 +165,42 @@ internal static class WireJson
         }
 
         return false;
+    }
+
+    /// <summary>The JSON <see cref="Render"/> wrote. Dispose it once, after the last read of <see cref="WrittenSpan"/>.</summary>
+    internal readonly struct RenderedJson : IDisposable
+    {
+        private readonly RenderScratch _scratch;
+
+        internal RenderedJson(RenderScratch scratch)
+        {
+            _scratch = scratch;
+        }
+
+        public ReadOnlySpan<byte> WrittenSpan => _scratch.Buffer.WrittenSpan;
+
+        public void Dispose() => _scratch.Return();
+    }
+
+    internal sealed class RenderScratch
+    {
+        // A larger array goes back to the pool, so a thread that rendered one large item does not keep it.
+        private const int MaxRetainedLength = 16 * 1024;
+
+        public RenderScratch()
+        {
+            Buffer = new PooledByteBuffer(ArrayPool<byte>.Shared, firstRentLength: 256);
+            Json = CreateWriter(Buffer);
+        }
+
+        public PooledByteBuffer Buffer { get; }
+
+        public Utf8JsonWriter Json { get; }
+
+        public void Return()
+        {
+            Buffer.Clear(MaxRetainedLength);
+            _renderScratch = this;
+        }
     }
 }

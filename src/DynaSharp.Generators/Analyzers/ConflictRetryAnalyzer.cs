@@ -61,7 +61,7 @@ internal sealed class ConflictRetryAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ExpressionHandler) is not null)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 var sightings = new Sightings();
                 start.RegisterOperationAction(operation => Analyze(operation, models, sightings), OperationKind.Invocation);
             }

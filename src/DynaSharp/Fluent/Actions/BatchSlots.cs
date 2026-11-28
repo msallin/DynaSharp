@@ -1,4 +1,5 @@
-using System.Globalization;
+using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using DynaSharp.Mapping;
 using DynaSharp.Operations;
@@ -14,11 +15,14 @@ namespace DynaSharp.Fluent;
 /// An item that answers a slot is kept as a copy of its JSON and read when the slot is read, so a type that does not fit fails there, as in a transaction. What a response
 /// matched waits until the whole response is read, so a response that fails halfway leaves the slots as they were, as it leaves the items.
 /// </remarks>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The buffer holds the form of one number at a time, a small array that goes with the slots of the batch.")]
 internal sealed class BatchSlots
 {
     private readonly List<Entry> _entries = [];
-    private readonly Dictionary<(string Table, string Key), int> _byKey = [];
+    private readonly Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> _byKey = new Dictionary<string, int>(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
+    private readonly PooledByteBuffer _number = new(ArrayPool<byte>.Shared, firstRentLength: 64);
     private readonly List<(int Slot, Range Json)> _pending = [];
+    private char[] _key = new char[64];
 
     /// <summary>Reads the item of a slot.</summary>
     /// <typeparam name="T">How the item is read.</typeparam>
@@ -70,7 +74,7 @@ internal sealed class BatchSlots
         var index = _entries.Count;
 
         // The same key twice reads one item, which the second slot finds through the first.
-        var key = (table.Name, KeyOf(reader, table));
+        var key = KeyOf(reader, table);
         var alias = _byKey.TryAdd(key, index) ? -1 : _byKey[key];
         _entries.Add(new Entry(table, action, alias));
         return index;
@@ -99,7 +103,7 @@ internal sealed class BatchSlots
     /// <returns><see langword="true"/> if a slot asked for the item.</returns>
     public bool TryMatch(TableModel table, DynamoDbReader item, Range json)
     {
-        if (!_byKey.TryGetValue((table.Name, KeyOf(item, table)), out var slot))
+        if (!_byKey.TryGetValue(KeyOf(item, table), out var slot))
         {
             return false;
         }
@@ -162,20 +166,28 @@ internal sealed class BatchSlots
         }
     }
 
-    // The values of the key attributes of the table, in one form for the request and the response: a type and a canonical value each, the first with its length in front.
-    private static string KeyOf(DynamoDbReader item, TableModel table)
+    // The table and the values of its key attributes, in one form for the request and the response: the name of the table, a zero, the length of the partition key value
+    // in two characters, and a type and a canonical value each for the partition and the sort key, in that order whatever the order of the JSON. It is written to one buffer,
+    // which holds it until the next key.
+    private ReadOnlySpan<char> KeyOf(DynamoDbReader item, TableModel table)
     {
-        var partition = string.Empty;
-        var sort = string.Empty;
+        var length = 0;
+        Append(ref length, table.Name);
+        Append(ref length, "\0\0\0"); // The zero, and room for the length.
+        var values = length;
+        var partition = -1;
+        var partitionEnd = values;
         while (item.TryReadAttributeName())
         {
             if (item.Json.ValueTextEquals(table.PartitionKeyName))
             {
-                partition = ValueOf(ref item);
+                partition = length;
+                AppendValue(ref item, ref length);
+                partitionEnd = length;
             }
             else if (item.Json.ValueTextEquals(table.SortKeyName.AsSpan()))
             {
-                sort = ValueOf(ref item);
+                AppendValue(ref item, ref length);
             }
             else
             {
@@ -183,27 +195,74 @@ internal sealed class BatchSlots
             }
         }
 
-        return string.Create(CultureInfo.InvariantCulture, $"{partition.Length}:{partition}{sort}");
+        // A sort key that came first goes behind the partition key: reversing both and then each turns [sort][partition] into [partition][sort].
+        var both = _key.AsSpan(values, length - values);
+        if (partition > values)
+        {
+            var sortLength = partition - values;
+            both.Reverse();
+            both[..^sortLength].Reverse();
+            both[^sortLength..].Reverse();
+        }
+
+        var partitionLength = partition < 0 ? 0 : partitionEnd - partition;
+        _key[values - 2] = (char)(partitionLength >> 16);
+        _key[values - 1] = (char)partitionLength;
+        return _key.AsSpan(0, length);
     }
 
-    private static string ValueOf(ref DynamoDbReader item)
+    private void AppendValue(ref DynamoDbReader item, ref int length)
     {
         var type = item.ReadStartAttribute();
-        var value = type switch
+        var text = item.Json.ValueSpan;
+        switch (type)
         {
-            AttributeType.Number => "N" + NumberForm(item.Json.ValueSpan),
-            AttributeType.Binary => "B" + Convert.ToBase64String(item.GetBinary()),
-            _ => "S" + item.GetString(),
-        };
+            case AttributeType.Number:
+                Append(ref length, "N");
+
+                // A text that is no number stays as it came; DynamoDB rejects it in a key anyway.
+                _number.Truncate(0);
+                if (NumberOrder.TryAppend(text, _number))
+                {
+                    Convert.TryToHexString(_number.WrittenSpan, Room(length, _number.WrittenCount * 2), out var hex);
+                    length += hex;
+                }
+                else
+                {
+                    length += Encoding.UTF8.GetChars(text, Room(length, text.Length));
+                }
+
+                break;
+            case AttributeType.Binary:
+                Append(ref length, "B");
+                var bytes = item.GetBinary();
+                Convert.TryToBase64Chars(bytes, Room(length, ((bytes.Length + 2) / 3) * 4), out var base64);
+                length += base64;
+                break;
+            default:
+                Append(ref length, "S");
+                length += item.Json.CopyString(Room(length, text.Length));
+                break;
+        }
+
         item.ReadEndAttribute();
-        return value;
     }
 
-    // A text that is no number stays as it came; DynamoDB rejects it in a key anyway.
-    private static string NumberForm(ReadOnlySpan<byte> text)
+    private void Append(ref int length, ReadOnlySpan<char> text)
     {
-        using var form = new PooledByteBuffer(text.Length + 8);
-        return NumberOrder.TryAppend(text, form) ? Convert.ToHexString(form.WrittenSpan) : Encoding.UTF8.GetString(text);
+        text.CopyTo(Room(length, text.Length));
+        length += text.Length;
+    }
+
+    // Room for that many characters behind the first ones; unescaping never makes a text longer than its bytes.
+    private Span<char> Room(int length, int needed)
+    {
+        if (_key.Length < length + needed)
+        {
+            Array.Resize(ref _key, Math.Max(_key.Length * 2, length + needed));
+        }
+
+        return _key.AsSpan(length, needed);
     }
 
     private void MarkKeys(ref DynamoDbReader reader, TableModel table)
@@ -212,7 +271,7 @@ internal sealed class BatchSlots
         while (reader.TryReadStartItem())
         {
             // A key of the table of the command without a slot is in the carry too.
-            if (_byKey.TryGetValue((table.Name, KeyOf(reader, table)), out var slot))
+            if (_byKey.TryGetValue(KeyOf(reader, table), out var slot))
             {
                 _entries[slot] = _entries[slot] with { Unprocessed = true };
             }

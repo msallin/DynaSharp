@@ -187,6 +187,29 @@ public sealed class WebIdentityCredentialsProviderTests
     }
 
     [Test]
+    public async Task GetCredentialsAsync_CredentialsHeld_ReadsNoVariable()
+    {
+        // Arrange (AWS_WEB_IDENTITY_TOKEN_FILE decides at a fetch, and a call that returns the current credentials fetches nothing)
+        var reads = 0;
+        var irsa = Env(Irsa);
+        string? Counted(string name)
+        {
+            reads++;
+            return irsa(name);
+        }
+
+        var world = new World(Counted, Region);
+        await world.Provider.GetCredentialsAsync(CancellationToken.None);
+        reads = 0;
+
+        // Act
+        await world.Provider.GetCredentialsAsync(CancellationToken.None);
+
+        // Assert
+        await Assert.That(reads).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task GetCredentialsAsync_StsAnswersLater_DoesNotResumeOnTheContextOfTheCaller()
     {
         // Arrange

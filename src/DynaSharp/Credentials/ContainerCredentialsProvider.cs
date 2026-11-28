@@ -93,11 +93,8 @@ public sealed class ContainerCredentialsProvider : IRefreshableCredentialsProvid
     /// failure of a refresh is thrown as well.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await TryGetCredentialsAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials(SourceName);
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(cancellationToken), SourceName);
 
     /// <summary>
     /// Drops credentials that DynamoDB rejected as expired, so that the next <see cref="GetCredentialsAsync"/> fetches new ones.
@@ -113,10 +110,7 @@ public sealed class ContainerCredentialsProvider : IRefreshableCredentialsProvid
         return true;
     }
 
-    internal ValueTask<CredentialsOutcome> TryGetCredentialsAsync(CancellationToken cancellationToken) =>
-        IsConfigured()
-            ? _cache.GetAsync(cancellationToken)
-            : ValueTask.FromResult(CredentialsOutcome.DoesNotApply($"neither {RelativeUriVariable} nor {FullUriVariable} is set"));
+    internal ValueTask<CredentialsOutcome> TryGetCredentialsAsync(CancellationToken cancellationToken) => _cache.GetAsync(cancellationToken);
 
     private static bool IsAllowedHttpHost(string host) =>
         Array.IndexOf(AllowedHttpHosts, host) >= 0 || (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
@@ -207,9 +201,13 @@ public sealed class ContainerCredentialsProvider : IRefreshableCredentialsProvid
         }
     }
 
-    private async ValueTask<CredentialsOutcome> FetchOutcomeAsync() => CredentialsOutcome.Found(await FetchAsync().ConfigureAwait(false));
+    // Whether the source applies is a question of each fetch, and not of each call: the cache answers those that only return the current credentials.
+    private async ValueTask<CredentialsOutcome> FetchOutcomeAsync() =>
+        IsConfigured()
+            ? CredentialsOutcome.Found(await FetchAsync().ConfigureAwait(false))
+            : CredentialsOutcome.DoesNotApply($"neither {RelativeUriVariable} nor {FullUriVariable} is set");
 
-    // Credentials or an exception, and nothing that could say "does not apply": that was decided before the fetch, by the variables.
+    // Credentials or an exception, and nothing that could say "does not apply": FetchOutcomeAsync decided that before, by the variables.
     private async ValueTask<AwsCredentials> FetchAsync()
     {
         var endpoint = ResolveEndpoint();

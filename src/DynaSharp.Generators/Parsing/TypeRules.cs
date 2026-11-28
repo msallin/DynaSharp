@@ -69,7 +69,7 @@ internal static class TypeRules
             bag.Report(Descriptors.NamedLikeGeneratedClass, spot, type.Name);
         }
 
-        CheckTakenOverNames(type, kind, context.SemanticModel.Compilation, bag);
+        CheckTakenOverNames(type, kind, context.SemanticModel, bag);
         return true;
     }
 
@@ -83,7 +83,7 @@ internal static class TypeRules
     /// </summary>
     public static bool IsUnion(ITypeSymbol type) =>
         AttributeReader.Find(type, WellKnownNames.UnionAttribute) is not null
-        || type.AllInterfaces.Any(static candidate => candidate.ToDisplayString() == WellKnownNames.UnionInterface);
+        || type.AllInterfaces.Any(static candidate => AttributeReader.IsNamed(candidate, WellKnownNames.UnionInterface));
 
     public static bool HidesKeys(INamedTypeSymbol type) => HidesInherited(type, Names.KeysClass, WellKnownNames.EntityAttribute);
 
@@ -226,7 +226,7 @@ internal static class TypeRules
     // and with `using static Names;`, `Table = TableName` would name the constant of the type. The generated member is not in this compilation, so a name that binds to something outside the type is
     // one it would take over. A local or a parameter is found before the members of the type, so the generated one does not take it over;
     // a method of that name outside is left to the compiler.
-    private static void CheckTakenOverNames(INamedTypeSymbol type, MappedKind kind, Compilation compilation, DiagnosticBag bag)
+    private static void CheckTakenOverNames(INamedTypeSymbol type, MappedKind kind, SemanticModel targetModel, DiagnosticBag bag)
     {
         var generated = GeneratedMembers(type, kind);
         foreach (var reference in type.DeclaringSyntaxReferences)
@@ -240,7 +240,8 @@ internal static class TypeRules
                     continue;
                 }
 
-                model ??= compilation.GetSemanticModel(declaration.SyntaxTree);
+                // A new model of a tree binds it from the start, so the part of the attribute reuses the one it came with.
+                model ??= declaration.SyntaxTree == targetModel.SyntaxTree ? targetModel : targetModel.Compilation.GetSemanticModel(declaration.SyntaxTree);
                 if (model.GetSymbolInfo(name).Symbol is { } target && TakenOverName(target, type) is { } full)
                 {
                     var what = name.Identifier.ValueText == TableNameConstant ? "constant" : "class";

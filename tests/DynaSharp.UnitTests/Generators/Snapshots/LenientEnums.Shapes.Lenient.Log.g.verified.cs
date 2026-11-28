@@ -105,36 +105,47 @@ partial class Log : __Map.IDynamoDbDiscriminated<global::Shapes.Lenient.Log>
 
                         break;
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Kept"u8))
+                        switch (name[0])
                         {
-                            attribute = "Kept";
-                            if (reader.TryReadAttribute<global::Shapes.Lenient.Wind, Shapes_Lenient_WindConverter>(out var __v)) { fields.Kept = __v; fields.Kept__set = true; }
-                            continue;
-                        }
+                            case (byte)'K':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Kept"u8))
+                                {
+                                    attribute = "Kept";
+                                    if (reader.TryReadAttribute<global::Shapes.Lenient.Wind, Shapes_Lenient_WindConverter>(out var __v)) { fields.Kept = __v; fields.Kept__set = true; }
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Mode"u8))
-                        {
-                            attribute = "Mode";
-                            fields.Mode = reader.ReadAttribute<global::Shapes.Lenient.Mode, Shapes_Lenient_ModeConverter>();
-                            fields.Mode__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'M':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Mode"u8))
+                                {
+                                    attribute = "Mode";
+                                    fields.Mode = reader.ReadAttribute<global::Shapes.Lenient.Mode, Shapes_Lenient_ModeConverter>();
+                                    fields.Mode__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Seen"u8))
-                        {
-                            attribute = "Seen";
-                            fields.Seen = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::Shapes.Lenient.Wind>, global::DynaSharp.Serialization.HashSetConverter<global::Shapes.Lenient.Wind, Shapes_Lenient_WindConverter>>();
-                            fields.Seen__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'S':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Seen"u8))
+                                {
+                                    attribute = "Seen";
+                                    fields.Seen = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::Shapes.Lenient.Wind>, global::DynaSharp.Serialization.HashSetConverter<global::Shapes.Lenient.Wind, Shapes_Lenient_WindConverter>>();
+                                    fields.Seen__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Wind"u8))
-                        {
-                            attribute = "Wind";
-                            if (reader.TryReadAttribute<global::Shapes.Lenient.Wind, Shapes_Lenient_WindConverter>(out var __v)) { fields.Wind = __v; fields.Wind__set = true; }
-                            continue;
-                        }
+                                break;
+                            case (byte)'W':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Wind"u8))
+                                {
+                                    attribute = "Wind";
+                                    if (reader.TryReadAttribute<global::Shapes.Lenient.Wind, Shapes_Lenient_WindConverter>(out var __v)) { fields.Wind = __v; fields.Wind__set = true; }
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "Winds"u8))

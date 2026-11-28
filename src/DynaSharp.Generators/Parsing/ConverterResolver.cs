@@ -99,7 +99,11 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
     /// </summary>
     /// <param name="property">The property, nullable or not.</param>
     /// <returns>True if the attribute on the enum decides how the property reads an unknown name.</returns>
-    public static bool CountsUnknownNameAsMissing(PropertyFacts property) => CountsUnknownNameAsMissing(property, Types.Unwrap(property.Type).Inner);
+    public static bool CountsUnknownNameAsMissing(PropertyFacts property)
+    {
+        var inner = Types.Unwrap(property.Type).Inner;
+        return CountsUnknownNameAsMissing(OwnConverterOf(property, inner), inner);
+    }
 
     /// <summary>
     /// Finds how a plain key is stored. A built-in says so by what it is. A custom converter can only say so by <c>IAddableConverter</c>, which marks a number or a set, and a set
@@ -149,8 +153,7 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
     /// <param name="property">The property, with its converter resolved if it is stored.</param>
     /// <param name="value">The value, without nullability.</param>
     /// <returns>The converter, or null for a built-in or generated one.</returns>
-    public static ITypeSymbol? OwnConverterOf(PropertyFacts property, ITypeSymbol value) =>
-        (property.Converter ?? AttributeReader.Find(value, WellKnownNames.ConverterAttribute))?.ConstructorArguments.FirstOrDefault().Value as ITypeSymbol ?? property.DefaultConverter;
+    public static ITypeSymbol? OwnConverterOf(PropertyFacts property, ITypeSymbol value) => OwnConverterOf(property, AttributeReader.Find(value, WellKnownNames.ConverterAttribute));
 
     /// <summary>Whether an argument of an attribute is a converter of a value: a closed, accessible type that implements <c>IDynamoDbConverter&lt;T&gt;</c> for it.</summary>
     /// <param name="candidate">What the attribute names.</param>
@@ -183,7 +186,7 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
             return null;
         }
 
-        var definition = named.OriginalDefinition.ToDisplayString();
+        var definition = CollectionDefinition(named);
         if (Dictionaries.ContainsKey(definition))
         {
             return $"global::System.Collections.Generic.KeyValuePair<{Names.Of(named.TypeArguments[0])}, {Names.Of(named.TypeArguments[1])}>";
@@ -198,8 +201,9 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
     {
         var (inner, isNullable) = Types.Unwrap(property.Type);
         _isPublic = true;
-        property.DefaultConverter = property.Converter is null && AttributeReader.Find(inner, WellKnownNames.ConverterAttribute) is null ? DefaultOf(inner, property) : null;
-        var converter = property.Converter is { } attribute ? Custom(attribute, inner, property.Spot) : Inner(inner, property);
+        var onType = AttributeReader.Find(inner, WellKnownNames.ConverterAttribute);
+        property.DefaultConverter = property.Converter is null && onType is null ? DefaultOf(inner, property) : null;
+        var converter = (property.Converter ?? onType) is { } attribute ? Custom(attribute, inner, property.Spot) : Inner(inner, property);
         if (converter is null)
         {
             return null;
@@ -224,10 +228,16 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
             return new ResolvedConverter(new ConverterModel(converter, read, $"global::System.Array.Empty<{Names.Of(array.ElementType)}>()"), WriteCondition.WhenNotEmptyLength, _isPublic, IsAddable: true);
         }
 
-        var forwarder = WritesExplicitly(property, inner) ? Wrapped(inner, converter) : null;
-        var omission = Answers(property, inner, "IsOmitted") ? NullableHandle(inner, converter) : null;
-        var model = new ConverterModel(converter, read, null, forwarder, omission, CountsAsMissing(property, inner), Answers(property, inner, "TryReadMissing"));
-        return new ResolvedConverter(model, write, _isPublic, IsAddable(property, inner));
+        // A converter of its own was accepted above, so it implements the interface for the value.
+        var own = OwnConverterOf(property, onType);
+        var contract = own?.AllInterfaces.First(candidate => IsConverterOf(candidate, inner));
+        var forwarder = WritesExplicitly(own, contract) ? Wrapped(inner, converter) : null;
+        var omission = Answers(own, contract, "IsOmitted") ? NullableHandle(inner, converter) : null;
+        var countsAsMissing = Answers(own, contract, "CountsAsMissing") || CountsUnknownNameAsMissing(own, inner);
+        var model = new ConverterModel(converter, read, null, forwarder, omission, countsAsMissing, Answers(own, contract, "TryReadMissing"));
+
+        // A number is one as well, which no [OmitEmpty] asks about. A set of a built-in converter does not come here.
+        return new ResolvedConverter(model, write, _isPublic, own is not null && IsAddable(own));
     }
 
     // What the built-in converter of a key type writes, a string unless it is listed here. A new entry in KeyScalars that writes anything else has to show here too.
@@ -252,41 +262,35 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
     // Generated code calls Write on the type of the converter, and only a read goes through a type parameter. An explicit member cannot be called
     // that way, and the wrappers of null can: they take the value and pass it on through their own parameter.
     // By its accessibility: in metadata, every implementation of a static member looks like an explicit one.
-    private static bool WritesExplicitly(PropertyFacts property, ITypeSymbol value) =>
-        ImplementationOf(property, value, "Write") is { DeclaredAccessibility: not Accessibility.Public };
+    private static bool WritesExplicitly(ITypeSymbol? converter, INamedTypeSymbol? contract) =>
+        ImplementationOf(converter, contract, "Write") is { DeclaredAccessibility: not Accessibility.Public };
 
     // A converter that leaves the default of the interface alone has no answer of its own, so that its properties stay as they are.
-    private static bool Answers(PropertyFacts property, ITypeSymbol value, string member) =>
-        ImplementationOf(property, value, member) is { ContainingType: var owner } && owner.OriginalDefinition.ToDisplayString() != WellKnownNames.ConverterInterface;
+    private static bool Answers(ITypeSymbol? converter, INamedTypeSymbol? contract, string member) =>
+        ImplementationOf(converter, contract, member) is { ContainingType: var owner } && !AttributeReader.IsNamed(owner.OriginalDefinition, WellKnownNames.ConverterInterface);
 
     // The converter that the generator writes for an enum is no symbol that could be asked, so its answer is what the attribute on the enum says.
-    private static bool CountsAsMissing(PropertyFacts property, ITypeSymbol value) => Answers(property, value, "CountsAsMissing") || CountsUnknownNameAsMissing(property, value);
+    private static bool CountsUnknownNameAsMissing(ITypeSymbol? converter, ITypeSymbol value) =>
+        converter is null && value.TypeKind == TypeKind.Enum && EnumRegistry.CountsUnknownAsMissing(value);
 
-    private static bool CountsUnknownNameAsMissing(PropertyFacts property, ITypeSymbol value) =>
-        OwnConverterOf(property, value) is null && value.TypeKind == TypeKind.Enum && EnumRegistry.CountsUnknownAsMissing(value);
+    private static ITypeSymbol? OwnConverterOf(PropertyFacts property, AttributeData? onType) =>
+        (property.Converter ?? onType)?.ConstructorArguments.FirstOrDefault().Value as ITypeSymbol ?? property.DefaultConverter;
 
-    private static ISymbol? ImplementationOf(PropertyFacts property, ITypeSymbol value, string member)
-    {
-        if (OwnConverterOf(property, value) is not { } converter)
-        {
-            return null;
-        }
+    private static ISymbol? ImplementationOf(ITypeSymbol? converter, INamedTypeSymbol? contract, string member) =>
+        converter?.FindImplementationForInterfaceMember(contract!.GetMembers(member)[0]);
 
-        var contract = converter.AllInterfaces.First(candidate => IsConverterOf(candidate, value));
-        return converter.FindImplementationForInterfaceMember(contract.GetMembers(member)[0]);
-    }
-
-    private static bool IsAddable(ITypeSymbol converter) => converter.AllInterfaces.Any(static candidate => candidate.ToDisplayString() == WellKnownNames.AddableInterface);
-
-    // A number is one as well, which no [OmitEmpty] asks about. A set of a built-in converter does not come here.
-    private static bool IsAddable(PropertyFacts property, ITypeSymbol value) => OwnConverterOf(property, value) is { } converter && IsAddable(converter);
+    private static bool IsAddable(ITypeSymbol converter) => converter.AllInterfaces.Any(static candidate => AttributeReader.IsNamed(candidate, WellKnownNames.AddableInterface));
 
     private static bool IsConverterOf(INamedTypeSymbol candidate, ITypeSymbol value) =>
-        candidate.OriginalDefinition.ToDisplayString() == WellKnownNames.ConverterInterface && SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], value);
+        AttributeReader.IsNamed(candidate.OriginalDefinition, WellKnownNames.ConverterInterface) && SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], value);
+
+    // The name of the definition of a generic of System.Collections.Generic, which the tables of collections are keyed by, and an empty one for any other type, which it does not build.
+    private static string CollectionDefinition(INamedTypeSymbol type) =>
+        AttributeReader.IsNamed(type.ContainingSymbol, "System.Collections.Generic") ? type.OriginalDefinition.ToDisplayString() : string.Empty;
 
     private static bool IsSetType(ITypeSymbol type, out ITypeSymbol element)
     {
-        if (type is INamedTypeSymbol { TypeArguments.Length: 1 } named && Sets.ContainsKey(named.OriginalDefinition.ToDisplayString()))
+        if (type is INamedTypeSymbol { TypeArguments.Length: 1 } named && Sets.ContainsKey(CollectionDefinition(named)))
         {
             element = named.TypeArguments[0];
             return true;
@@ -302,11 +306,11 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
         || WritesItself(type);
 
     private static bool WritesItself(ITypeSymbol type) =>
-        type.AllInterfaces.Any(static candidate => candidate.OriginalDefinition.ToDisplayString() == WellKnownNames.DocumentInterface);
+        type.AllInterfaces.Any(static candidate => AttributeReader.IsNamed(candidate.OriginalDefinition, WellKnownNames.DocumentInterface));
 
     private static bool Implements(ITypeSymbol converter, string interfaceName, ITypeSymbol value) =>
         converter.AllInterfaces.Any(candidate =>
-            candidate.OriginalDefinition.ToDisplayString() == interfaceName
+            AttributeReader.IsNamed(candidate.OriginalDefinition, interfaceName)
             && SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], value));
 
     // A [Version] has to stay a number that an update can add to, so a default for its type passes over it. A string? compares equal to a string, and has to get the wrapper of null first.
@@ -380,7 +384,7 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
             return Unsupported(property, DefaultHint);
         }
 
-        var definition = named.OriginalDefinition.ToDisplayString();
+        var definition = CollectionDefinition(named);
         if (Lists.TryGetValue(definition, out var list))
         {
             return Element(list, named.TypeArguments[0], property);
@@ -393,8 +397,9 @@ internal sealed class ConverterResolver(EnumRegistry enums, DiagnosticBag bag, P
                 return Unsupported(property, DefaultHint);
             }
 
-            var converter = $"{CodeText.Serialization}{set}<{Names.Of(named.TypeArguments[0])}, {element}>";
-            return isElement ? $"{CodeText.Serialization}NonEmptySetConverter<{Names.Of(named)}, {Names.Of(named.TypeArguments[0])}, {converter}>" : converter;
+            var code = Names.Of(named.TypeArguments[0]);
+            var converter = $"{CodeText.Serialization}{set}<{code}, {element}>";
+            return isElement ? $"{CodeText.Serialization}NonEmptySetConverter<{Names.Of(named)}, {code}, {converter}>" : converter;
         }
 
         if (Dictionaries.TryGetValue(definition, out var dictionary) && named.TypeArguments[0].SpecialType == SpecialType.System_String)

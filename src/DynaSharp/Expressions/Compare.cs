@@ -29,7 +29,7 @@ public readonly struct Compare<T, TConverter> : ICondition
     public void Render(ref ExpressionSink sink)
     {
         sink.Path(_path);
-        sink.Text(ComparisonOperatorText.Of(_comparison));
+        sink.Literal(ComparisonOperatorText.Of(_comparison));
         sink.Value<T, TConverter>(_value);
     }
 }

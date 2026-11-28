@@ -33,7 +33,7 @@ internal sealed class KeyValueAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.EntityAttribute) is not null)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 start.RegisterOperationAction(operation => Analyze(operation, models), OperationKind.Invocation);
             }
         });

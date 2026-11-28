@@ -20,6 +20,7 @@ internal sealed class ActionList
 {
     private const int FirstCapacity = 32;
     private const int MaxRetainedCapacity = 1024;
+    private const int MaxStackTables = 64;
 
     private int[] _offsets = new int[FirstCapacity + 1];
     private int[] _tableIndexes = new int[FirstCapacity];
@@ -162,6 +163,34 @@ internal sealed class ActionList
         {
             scan.Add(_tables[_tableIndexes[i]].Name);
         }
+    }
+
+    /// <summary>Gets the tables of the request, each once and sorted ordinally, for <c>aws.dynamodb.table_names</c>, as <see cref="TableScan.SetTag"/> has them.</summary>
+    /// <returns>The names.</returns>
+    public string[] TableNames()
+    {
+        // The tables are distinct already, so what is left is which of them the actions of this request use.
+        var used = TableCount <= MaxStackTables ? stackalloc bool[MaxStackTables] : new bool[TableCount];
+        var count = 0;
+        for (var i = First; i < End; i++)
+        {
+            ref var table = ref used[_tableIndexes[i]];
+            count += table ? 0 : 1;
+            table = true;
+        }
+
+        var names = new string[count];
+        count = 0;
+        for (var i = 0; i < TableCount; i++)
+        {
+            if (used[i])
+            {
+                names[count++] = _tables[i].Name;
+            }
+        }
+
+        Array.Sort(names, StringComparer.Ordinal);
+        return names;
     }
 
     /// <summary>Empties the list for the next command.</summary>

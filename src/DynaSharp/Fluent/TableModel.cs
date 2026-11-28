@@ -13,6 +13,11 @@ namespace DynaSharp.Fluent;
 /// </summary>
 internal sealed class TableModel
 {
+    // What the key condition and the filter of a read name, as a placeholder map holds it.
+    private readonly byte[] _partitionKeyName;
+    private readonly byte[] _discriminatorName;
+    private readonly byte[] _discriminatorValue;
+
     /// <summary>Initializes a new instance of the <see cref="TableModel"/> class.</summary>
     /// <param name="core">The client.</param>
     /// <param name="name">The table name, or its ARN.</param>
@@ -44,6 +49,9 @@ internal sealed class TableModel
         SortKeyStart = sortKeyName is null ? [] : [.. ",\""u8, .. Encode(sortKeyName), .. "\":"u8];
         RequestItemsStart = [.. "\""u8, .. Encode(name), .. "\":"u8];
         DiscriminatorUtf8 = discriminator is null ? [] : Encoding.UTF8.GetBytes(discriminator);
+        _partitionKeyName = Encode(partitionKeyName);
+        _discriminatorName = discriminatorAttributeName is null ? [] : Encode(discriminatorAttributeName);
+        _discriminatorValue = discriminator is null ? [] : StringValue(discriminator);
     }
 
     /// <summary>Gets the client.</summary>
@@ -141,6 +149,23 @@ internal sealed class TableModel
         key.Type == AttributeType.None
         || (key.Type == AttributeType.String && key.AsString().Length == 0)
         || (key.Type == AttributeType.Binary && key.AsBinary().IsEmpty);
+
+    /// <summary>Encodes a name for a JSON string, without its quotes, as a placeholder map holds it.</summary>
+    /// <param name="text">The name.</param>
+    /// <returns>The UTF-8 bytes.</returns>
+    public static byte[] Encode(string text) => JsonEncodedText.Encode(text, WireJson.WriterOptions.Encoder).EncodedUtf8Bytes.ToArray();
+
+    /// <summary>Writes a string as an attribute value, as a placeholder map holds it: <c>{"S":"ORDER"}</c>.</summary>
+    /// <param name="text">The string.</param>
+    /// <returns>The UTF-8 bytes of the JSON.</returns>
+    public static byte[] StringValue(string text)
+    {
+        using var buffer = new PooledByteBuffer(64);
+        using var json = WireJson.CreateWriter(buffer);
+        StringConverter.Write(new DynamoDbWriter(json), text);
+        json.Flush();
+        return buffer.WrittenSpan.ToArray();
+    }
 
     /// <summary>Starts a command.</summary>
     /// <returns>The state of the command.</returns>
@@ -278,8 +303,6 @@ internal sealed class TableModel
         return [.. names];
     }
 
-    private static byte[] Encode(string text) => JsonEncodedText.Encode(text, WireJson.WriterOptions.Encoder).EncodedUtf8Bytes.ToArray();
-
     // Everything beyond an empty key is left to DynamoDB.
     private static void ThrowIfEmpty(AttributeValue key, string parameterName)
     {
@@ -300,7 +323,7 @@ internal sealed class TableModel
         var state = Begin();
         var expressions = state.Expressions;
         var text = expressions[Clause.KeyCondition];
-        expressions.Placeholders.AppendName(text, PartitionKeyName);
+        expressions.Placeholders.AppendEncodedName(text, _partitionKeyName);
         text.Append(" = "u8);
         if (partitionKey.Type == AttributeType.None)
         {
@@ -323,9 +346,9 @@ internal sealed class TableModel
         {
             var expressions = state.Expressions;
             var text = expressions.StartPending();
-            expressions.Placeholders.AppendName(text, DiscriminatorAttributeName!);
+            expressions.Placeholders.AppendEncodedName(text, _discriminatorName);
             text.Append(" = "u8);
-            expressions.Placeholders.AppendValue<string, StringConverter>(text, Discriminator!);
+            expressions.Placeholders.AppendEncodedValue(text, _discriminatorValue);
             expressions.CommitPending(Clause.Filter);
         }
     }

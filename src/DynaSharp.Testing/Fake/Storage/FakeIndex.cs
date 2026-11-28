@@ -14,6 +14,10 @@ internal sealed class FakeIndex
 {
     private readonly KeySchema _tableKey;
 
+    // What a projection that is not ALL holds: the keys of the table, of the index, and the attributes INCLUDE names, each once, in that order.
+    private readonly string[] _projected;
+    private readonly HashSet<string> _projectedSet;
+
     /// <summary>Initializes a new instance of the <see cref="FakeIndex"/> class, empty.</summary>
     /// <param name="name">The name of the index.</param>
     /// <param name="keySchema">The key of the index.</param>
@@ -27,6 +31,8 @@ internal sealed class FakeIndex
         Projection = projection;
         IsGlobal = isGlobal;
         _tableKey = tableKey;
+        _projectedSet = new HashSet<string>(StringComparer.Ordinal);
+        _projected = [.. tableKey.Names.Concat(keySchema.Names).Concat(projection.NonKeyAttributes ?? []).Where(_projectedSet.Add)];
     }
 
     /// <summary>Gets the name.</summary>
@@ -54,7 +60,7 @@ internal sealed class FakeIndex
     public long ItemCount => Store.Count;
 
     /// <summary>Gets the size of the projected items.</summary>
-    public long SizeBytes => Store.Partitions().Sum(static partition => partition.Value.Values.Sum(ItemSize.Of));
+    public long SizeBytes => Store.SizeBytes;
 
     /// <summary>Gets the store, which the reads of the table go through.</summary>
     internal ItemStore Store { get; } = new();
@@ -70,7 +76,7 @@ internal sealed class FakeIndex
         }
 
         var projected = new Item();
-        foreach (var name in _tableKey.Names.Concat(KeySchema.Names).Concat(Projection.NonKeyAttributes ?? []))
+        foreach (var name in _projected)
         {
             if (item.TryGetValue(name, out var value))
             {
@@ -85,33 +91,37 @@ internal sealed class FakeIndex
     /// <param name="attribute">The name of the attribute.</param>
     /// <returns><see langword="true"/> if the projection of the index holds it.</returns>
     public bool Projects(string attribute) =>
-        Projection.ProjectionType == ProjectionType.All || _tableKey.Names.Concat(KeySchema.Names).Concat(Projection.NonKeyAttributes ?? []).Contains(attribute, StringComparer.Ordinal);
+        Projection.ProjectionType == ProjectionType.All || _projectedSet.Contains(attribute);
 
     /// <summary>Gets the slot of an item in this index.</summary>
-    /// <param name="item">The item of the table, which the index covers.</param>
+    /// <param name="item">The item of the table, which the index covers, or a key the read checked against both schemas.</param>
     /// <returns>The partition key of the index and the slot.</returns>
     public (AttributeValue Partition, SlotKey Slot) Locate(IReadOnlyDictionary<string, AttributeValue> item)
     {
-        var tableKey = _tableKey.KeyOf(item);
+        var tableSort = _tableKey.SortKeyName is { } tableSortName ? item[tableSortName] : AttributeValue.Null;
         var sort = KeySchema.SortKeyName is { } sortName ? item[sortName] : AttributeValue.Null;
-        return (item[KeySchema.PartitionKeyName], new SlotKey(sort, tableKey.Partition, tableKey.Sort ?? AttributeValue.Null));
+        return (item[KeySchema.PartitionKeyName], new SlotKey(sort, item[_tableKey.PartitionKeyName], tableSort));
     }
 
-    /// <summary>Takes the old image of an item out and puts the new one in, each only where the index admits it.</summary>
+    /// <summary>Takes the old image of an item out and puts the new one in, each where the index covers it.</summary>
+    /// <remarks>
+    /// The new image passed <see cref="FakeTable.Check"/>, so a key attribute of the index it holds is valid and <see cref="KeySchema.Covers"/> is <see cref="KeySchema.Admits"/>. An old
+    /// image the index covers but did not admit, in a backfill, has no entry, and its slot, which holds the key of the table, is no other item's.
+    /// </remarks>
     /// <param name="oldImage">The item before the write, or <see langword="null"/>.</param>
     /// <param name="newImage">The item after the write, or <see langword="null"/> for a delete.</param>
-    public void Reindex(Item? oldImage, Item? newImage)
+    /// <param name="newSize">The size of the new image.</param>
+    public void Reindex(Item? oldImage, Item? newImage, long newSize)
     {
-        if (oldImage is not null && KeySchema.Admits(oldImage))
+        if (oldImage is not null && KeySchema.Covers(oldImage))
         {
             var (partition, slot) = Locate(oldImage);
             Store.Remove(partition, slot);
         }
 
-        if (newImage is not null && KeySchema.Admits(newImage))
+        if (newImage is not null && KeySchema.Covers(newImage))
         {
-            var (partition, slot) = Locate(newImage);
-            Store.Set(partition, slot, Project(newImage));
+            Add(newImage, newSize);
         }
     }
 
@@ -121,7 +131,17 @@ internal sealed class FakeIndex
     {
         foreach (var item in items)
         {
-            Reindex(null, item);
+            if (KeySchema.Admits(item))
+            {
+                Add(item, ItemSize.Of(item));
+            }
         }
+    }
+
+    private void Add(Item item, long size)
+    {
+        var (partition, slot) = Locate(item);
+        var projected = Project(item);
+        Store.Set(partition, slot, projected, ReferenceEquals(projected, item) ? size : ItemSize.Of(projected));
     }
 }

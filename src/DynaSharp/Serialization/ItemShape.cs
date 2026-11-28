@@ -24,27 +24,36 @@ internal sealed class ItemShape
     // Up to this many names, comparing each with the ones before is cheaper than a hash set.
     private const int DuplicateScanLimit = 32;
 
-    // What a name costs a table that retains the shape, besides its characters: string header, array slot and index entry.
+    // What a name costs a table that retains the shape, besides its characters: string header, array slot, prefix hash and index entry.
     private const int NameOverheadBytes = 64;
+
+    // Of a shared shape: at i the sum of the hashes of the first i names, so a reader that matched a prefix of the names knows its hash.
+    private readonly uint[] _prefixHashes;
+
+    // Of a shared shape whose names are all ASCII: unescaped JSON spells such a name only in its ASCII bytes.
+    private readonly bool _isAscii;
 
     private Dictionary<string, int>? _index;
 
-    private ItemShape(string[] names, bool isShared, int nameHash)
+    private ItemShape(string[] names, bool isShared, uint[] prefixHashes, bool isAscii)
     {
         Names = names;
         IsShared = isShared;
-        NameHash = nameHash;
+        _prefixHashes = prefixHashes;
+        _isAscii = isAscii;
     }
 
     /// <summary>Gets the shared shape of an item without attributes.</summary>
-    public static ItemShape Empty { get; } = new([], isShared: true, nameHash: 0);
+    public static ItemShape Empty { get; } = new([], isShared: true, [0], isAscii: true);
 
     public string[] Names { get; }
 
     public bool IsShared { get; }
 
-    /// <summary>Gets the hash of the names of a shared shape, see <see cref="HashNames"/>.</summary>
-    public int NameHash { get; }
+    /// <summary>
+    /// Gets the hash of the names of a shared shape, which does not depend on their order: the hashes of <see cref="NameTable.Hash"/> added up.
+    /// </summary>
+    public int NameHash => (int)_prefixHashes[^1];
 
     /// <summary>Gets what the shape keeps alive, in bytes: the bound on what a table that retains it can hold.</summary>
     public long RetainedBytes
@@ -61,32 +70,30 @@ internal sealed class ItemShape
         }
     }
 
-    /// <summary>Gets a hash of the names that does not depend on their order: the hashes of the names are added up.</summary>
-    /// <param name="names">The names.</param>
-    /// <returns>The hash.</returns>
-    public static int HashNames(ReadOnlySpan<string> names)
-    {
-        var hash = 0u;
-        foreach (var name in names)
-        {
-            hash += NameTable.Hash(name);
-        }
-
-        return (int)hash;
-    }
-
     /// <summary>Creates a shared shape from the names of a read item. This is the one place that checks them for duplicates.</summary>
     /// <param name="names">The names, copied.</param>
-    /// <param name="nameHash">The result of <see cref="HashNames"/> for them.</param>
     /// <returns>The shape.</returns>
     /// <exception cref="JsonException">A name occurs twice.</exception>
-    public static ItemShape CreateShared(ReadOnlySpan<string> names, int nameHash)
+    public static ItemShape CreateShared(ReadOnlySpan<string> names)
     {
         ThrowOnDuplicates(names);
-        return new ItemShape(names.ToArray(), isShared: true, nameHash);
+        var prefixHashes = new uint[names.Length + 1];
+        var isAscii = true;
+        for (var i = 0; i < names.Length; i++)
+        {
+            prefixHashes[i + 1] = prefixHashes[i] + NameTable.Hash(names[i]);
+            isAscii &= Ascii.IsValid(names[i]);
+        }
+
+        return new ItemShape(names.ToArray(), isShared: true, prefixHashes, isAscii);
     }
 
-    public static ItemShape CreatePrivate(int capacity) => new(new string[capacity], isShared: false, nameHash: 0);
+    public static ItemShape CreatePrivate(int capacity) => new(new string[capacity], isShared: false, [0], isAscii: false);
+
+    /// <summary>Gets the hash of the first names of a shared shape, the part of <see cref="NameHash"/> they contribute.</summary>
+    /// <param name="count">The number of names, at most the length of <see cref="Names"/>.</param>
+    /// <returns>The sum of their hashes.</returns>
+    public uint HashPrefix(int count) => _prefixHashes[count];
 
     /// <summary>Compares a property name in the JSON with the name at a position, without allocating.</summary>
     /// <param name="json">The JSON reader, positioned on a property name.</param>
@@ -96,7 +103,12 @@ internal sealed class ItemShape
     {
         // The raw bytes of an escaped name say nothing: a\\b in JSON is three characters, and would match a stored name of four.
         var name = Names[position];
-        return (!json.ValueIsEscaped && Ascii.Equals(json.ValueSpan, name)) || json.ValueTextEquals(name);
+        if (json.ValueIsEscaped)
+        {
+            return json.ValueTextEquals(name);
+        }
+
+        return Ascii.Equals(json.ValueSpan, name) || (!_isAscii && json.ValueTextEquals(name));
     }
 
     /// <summary>Finds the position of a name among the first <paramref name="count"/> names.</summary>

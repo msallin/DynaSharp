@@ -116,6 +116,19 @@ public sealed class UpdateApplierTests
     }
 
     [Test]
+    public async Task Apply_UpdatedPathsNotAskedFor_GivesTheNewItemAlone()
+    {
+        // Arrange
+        var parsed = FakeExpressions.ParseUpdate("SET a = :one", Scope(Values));
+
+        // Act
+        var (image, updatedOld, updatedNew) = parsed.Apply(WithKey("{}"), Item(Key), updatedPaths: false);
+
+        // Assert
+        await Assert.That((image, updatedOld, updatedNew)).IsEqualTo((WithKey("""{"a":{"N":"1"}}"""), (Item?)null, (Item?)null));
+    }
+
+    [Test]
     public async Task Apply_NoItem_StartsFromTheKey()
     {
         // Arrange (an upsert: UpdateItem on a key that has no item writes the key and the update)
@@ -186,7 +199,7 @@ public sealed class UpdateApplierTests
         UpdateAction[] actions = [new UpdateAction.Remove(Path("a")), new UpdateAction.Remove(Path("a", "b"))];
 
         // Act
-        var (image, _, _) = UpdateApplier.Apply(actions, WithKey("""{"a":{"M":{"b":{"N":"1"}}}}"""), Item(Key));
+        var (image, _, _) = UpdateApplier.Apply(actions, WithKey("""{"a":{"M":{"b":{"N":"1"}}}}"""), Item(Key), updatedPaths: true);
 
         // Assert
         await Assert.That(image).IsEqualTo(Item(Key));

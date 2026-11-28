@@ -13,7 +13,7 @@ internal sealed class FakeTableTests
         var table = Orders(1, 10, 2, 9);
 
         // Act
-        var items = table.Range(null, "c", null, forward: true, exclusiveStart: null);
+        var items = table.Range(null, "c", null, forward: true, exclusiveStart: null).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(SortKeys(items)).IsEqualTo("1,2,9,10");
@@ -26,7 +26,7 @@ internal sealed class FakeTableTests
         var table = Orders(1, 10, 2, 9);
 
         // Act
-        var items = table.Range(null, "c", null, forward: false, exclusiveStart: null);
+        var items = table.Range(null, "c", null, forward: false, exclusiveStart: null).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(SortKeys(items)).IsEqualTo("10,9,2,1");
@@ -46,7 +46,7 @@ internal sealed class FakeTableTests
         var range = new SortKeyRange(op, AttributeValue.FromNumber(value), upper is null ? (AttributeValue?)null : AttributeValue.FromNumber(upper));
 
         // Act
-        var items = table.Range(null, "c", range, forward: true, exclusiveStart: null);
+        var items = table.Range(null, "c", range, forward: true, exclusiveStart: null).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(SortKeys(items)).IsEqualTo(expected);
@@ -62,7 +62,7 @@ internal sealed class FakeTableTests
         var start = new Item { ["pk"] = "c", ["sk"] = 2 };
 
         // Act
-        var items = table.Range(null, "c", null, forward, start);
+        var items = table.Range(null, "c", null, forward, start).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(SortKeys(items)).IsEqualTo(expected);
@@ -75,7 +75,7 @@ internal sealed class FakeTableTests
         var table = Orders(1);
 
         // Act
-        var items = table.Range(null, "other", null, forward: true, exclusiveStart: null);
+        var items = table.Range(null, "other", null, forward: true, exclusiveStart: null).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(items.Count()).IsEqualTo(0);
@@ -93,7 +93,7 @@ internal sealed class FakeTableTests
         Put(table, "d", 1, null);
 
         // Act
-        var items = table.Range(table.FindIndex("ByStatus"), "open", null, forward: true, exclusiveStart: null);
+        var items = table.Range(table.FindIndex("ByStatus"), "open", null, forward: true, exclusiveStart: null).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(string.Join(",", items.Select(item => $"{item["pk"].AsString()}{item["sk"].AsNumber()}"))).IsEqualTo("a1,a2,b1");
@@ -110,7 +110,7 @@ internal sealed class FakeTableTests
         var start = new Item { ["pk"] = "a", ["sk"] = 2, ["status"] = "open" };
 
         // Act
-        var items = table.Range(table.FindIndex("ByStatus"), "open", null, forward: true, start);
+        var items = table.Range(table.FindIndex("ByStatus"), "open", null, forward: true, start).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(string.Join(",", items.Select(item => item["pk"].AsString()))).IsEqualTo("b");
@@ -128,7 +128,7 @@ internal sealed class FakeTableTests
         var start = new Item { ["pk"] = "b", ["sk"] = 1 };
 
         // Act
-        var items = table.ScanAll(null, start, 0, 1);
+        var items = table.ScanAll(null, start, 0, 1).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(string.Join(",", items.Select(item => $"{item["pk"].AsString()}{item["sk"].AsNumber()}"))).IsEqualTo("b2,c1");
@@ -144,7 +144,7 @@ internal sealed class FakeTableTests
         Put(table, "a", 1, null);
 
         // Act
-        var items = table.ScanAll(null, null, 0, 1);
+        var items = table.ScanAll(null, null, 0, 1).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(string.Join(",", items.Select(item => $"{item["pk"].AsString()}{item["sk"].AsNumber()}"))).IsEqualTo("a1,a2,b1");
@@ -162,7 +162,7 @@ internal sealed class FakeTableTests
         var start = new Item { ["pk"] = "a", ["sk"] = 2 };
 
         // Act
-        var items = table.ScanAll(null, start, 0, 1);
+        var items = table.ScanAll(null, start, 0, 1).Select(static entry => entry.Item);
 
         // Assert
         await Assert.That(string.Join(",", items.Select(item => item["pk"].AsString()))).IsEqualTo("b,c");
@@ -179,7 +179,7 @@ internal sealed class FakeTableTests
         }
 
         // Act
-        var seen = Enumerable.Range(0, 4).SelectMany(segment => table.ScanAll(null, null, segment, 4)).Select(item => item["pk"].AsString()).ToList();
+        var seen = Enumerable.Range(0, 4).SelectMany(segment => table.ScanAll(null, null, segment, 4)).Select(entry => entry.Item["pk"].AsString()).ToList();
 
         // Assert
         await Assert.That((seen.Count, seen.Distinct().Count())).IsEqualTo((40, 40));
@@ -194,7 +194,7 @@ internal sealed class FakeTableTests
         Put(table, "b", 1, null);
 
         // Act
-        var items = table.ScanAll(table.FindIndex("ByStatus"), null, 0, 1).ToList();
+        var items = table.ScanAll(table.FindIndex("ByStatus"), null, 0, 1).Select(static entry => entry.Item).ToList();
 
         // Assert
         await Assert.That((items.Count, items[0].ContainsKey("note"))).IsEqualTo((1, false));

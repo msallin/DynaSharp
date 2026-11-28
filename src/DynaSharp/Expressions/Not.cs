@@ -22,8 +22,8 @@ public readonly struct Not<TInner> : ICondition
     /// <inheritdoc/>
     public void Render(ref ExpressionSink sink)
     {
-        sink.Text("NOT ("u8);
+        sink.Literal("NOT ("u8);
         ExpressionSink.WriteInside(ref sink, _inner);
-        sink.Text(")"u8);
+        sink.Literal(")"u8);
     }
 }

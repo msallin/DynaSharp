@@ -49,6 +49,9 @@ internal static class ErrorMapper
         ["ValidationException"] = static (m, r, s, _, _) => new ValidationException(m, r, s),
     };
 
+    // Finds a code by the slice of __type that names it, and hands out the key as the code, so a known code costs no string.
+    private static readonly Dictionary<string, Factory>.AlternateLookup<ReadOnlySpan<char>> FactoriesByText = Factories.GetAlternateLookup<ReadOnlySpan<char>>();
+
     // What a factory gets of the body: the message, the request id, the status, the Item of a failed condition and the reasons of a cancelled transaction.
     private delegate DynamoDbException Factory(string message, string? requestId, HttpStatusCode statusCode, Item? item, IReadOnlyList<CancellationReason>? cancellationReasons);
 
@@ -98,7 +101,7 @@ internal static class ErrorMapper
             return Unrecognized(statusCode, requestId, exception, null, operationName, tableName);
         }
 
-        var code = ExtractCode(type);
+        var code = ExtractCode(type, out var create);
         if (code.Length == 0)
         {
             return Unrecognized(statusCode, requestId, null, message, operationName, tableName);
@@ -110,7 +113,7 @@ internal static class ErrorMapper
             message = $"DynamoDB returned the error {code} (HTTP {(int)statusCode}) without a message.";
         }
 
-        var failure = Factories.TryGetValue(code, out var create)
+        var failure = create is not null
             ? create(message, requestId, statusCode, item, cancellationReasons)
             : new DynamoDbException(message, code, statusCode, requestId);
         failure.OperationName = operationName;
@@ -144,7 +147,9 @@ internal static class ErrorMapper
     /// </summary>
     /// <param name="type">The value of <c>__type</c>, if the body has one.</param>
     /// <returns>The code, or an empty string.</returns>
-    internal static string ExtractCode(string? type)
+    internal static string ExtractCode(string? type) => ExtractCode(type, out _);
+
+    private static string ExtractCode(string? type, out Factory? create)
     {
         var code = type.AsSpan();
         var colon = code.IndexOf(':');
@@ -153,7 +158,8 @@ internal static class ErrorMapper
             code = code[..colon];
         }
 
-        return code[(code.LastIndexOf('#') + 1)..].ToString();
+        code = code[(code.LastIndexOf('#') + 1)..];
+        return FactoriesByText.TryGetValue(code, out var known, out create) ? known : code.ToString();
     }
 
     // "CancellationReasons":[{"Code":"ConditionalCheckFailed","Message":"The conditional request failed","Item":{...}},{"Code":"None"}]

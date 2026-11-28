@@ -113,7 +113,8 @@ public ref struct KeyWriter
         }
         else if (TryEncode(value, out var written))
         {
-            Commit(written, delimiters, placeholder);
+            // The encoder does not replace, so what it wrote is well-formed.
+            CommitWellFormed(written, delimiters, placeholder);
         }
         else
         {
@@ -204,7 +205,7 @@ public ref struct KeyWriter
     public void WriteDecimal(decimal value, scoped ReadOnlySpan<byte> delimiters, string placeholder)
     {
         Span<byte> scratch = stackalloc byte[KeyText.MaxDecimalText];
-        Append(KeyText.PlainDecimal(value, scratch), delimiters, placeholder);
+        AppendNumber(KeyText.PlainDecimal(value, scratch), delimiters, placeholder);
     }
 
     /// <summary>
@@ -368,7 +369,7 @@ public ref struct KeyWriter
         var invariant = CultureInfo.InvariantCulture;
         ReadOnlySpan<char> format = default;
         _ = value.TryFormat(text, out var length, format, invariant);
-        Append(text[..length], delimiters, placeholder);
+        AppendNumber(text[..length], delimiters, placeholder);
     }
 
     private void WriteUtc(DateTime utc, KeyTimeFormat format)
@@ -406,10 +407,28 @@ public ref struct KeyWriter
         _length += text.Length;
     }
 
-    // Validates text that a formatter has written after the written part, then keeps it.
-    private void Commit(int written, scoped ReadOnlySpan<byte> delimiters, string placeholder)
+    // The text of a number: digits, a minus sign and a point, never empty, so of everything Inspect looks for only a delimiter can be in it.
+    private void AppendNumber(scoped ReadOnlySpan<byte> text, scoped ReadOnlySpan<byte> delimiters, string placeholder)
     {
-        var problem = KeyText.Inspect(_buffer.Slice(_length, written), delimiters, IsWholeKey(delimiters));
+        if (text.IndexOfAny(delimiters) >= 0)
+        {
+            Reject(placeholder, SegmentProblem.Delimiter);
+            return;
+        }
+
+        text.CopyTo(Reserve(text.Length));
+        _length += text.Length;
+    }
+
+    // Validates text that a formatter has written after the written part, then keeps it.
+    private void Commit(int written, scoped ReadOnlySpan<byte> delimiters, string placeholder) =>
+        Keep(written, placeholder, KeyText.Inspect(_buffer.Slice(_length, written), delimiters, IsWholeKey(delimiters)));
+
+    private void CommitWellFormed(int written, scoped ReadOnlySpan<byte> delimiters, string placeholder) =>
+        Keep(written, placeholder, KeyText.InspectWellFormed(_buffer.Slice(_length, written), delimiters, IsWholeKey(delimiters)));
+
+    private void Keep(int written, string placeholder, SegmentProblem problem)
+    {
         if (problem != SegmentProblem.None)
         {
             Reject(placeholder, problem);

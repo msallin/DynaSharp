@@ -1,13 +1,30 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 
 namespace DynaSharp.Generators;
 
-/// <summary>The models of the mapped types one compilation uses, each built once, so that an analyzer knows what the generator knows, also of a type from metadata.</summary>
-/// <param name="compilation">The compilation.</param>
-internal sealed class ModelCatalog(Compilation compilation)
+/// <summary>
+/// The models of the mapped types one compilation uses, each built once for all analyzers, so that an analyzer knows what the generator knows, also of a type from metadata.
+/// The analyzers ask it at once from many threads.
+/// </summary>
+internal sealed class ModelCatalog
 {
+    private static readonly ConditionalWeakTable<Compilation, ModelCatalog> Catalogs = new();
+
+    private readonly Compilation _compilation;
+
     private readonly ConcurrentDictionary<INamedTypeSymbol, TypeModel?> _models = new(SymbolEqualityComparer.Default);
+
+    private ModelCatalog(Compilation compilation)
+    {
+        _compilation = compilation;
+    }
+
+    /// <summary>The catalog of a compilation, which every analyzer of it shares.</summary>
+    /// <param name="compilation">The compilation.</param>
+    /// <returns>The catalog.</returns>
+    public static ModelCatalog For(Compilation compilation) => Catalogs.GetValue(compilation, static key => new ModelCatalog(key));
 
     /// <summary>The model of a type.</summary>
     /// <param name="type">The type.</param>
@@ -30,6 +47,6 @@ internal sealed class ModelCatalog(Compilation compilation)
             return null;
         }
 
-        return ModelBuilder.ModelOf(type, kind, compilation);
+        return ModelBuilder.ModelOf(type, kind, _compilation);
     }
 }

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using DynaSharp.Configuration;
 using DynaSharp.Credentials;
@@ -50,7 +51,7 @@ internal sealed class DynamoDbPipeline : IDisposable
     private readonly Uri _endpoint;
 
     // What the signer needs of the endpoint, and what SigV4Signer.GetAuthority would build again on every attempt.
-    private readonly string _authority;
+    private readonly byte[] _authority;
     private readonly ArrayPool<byte> _pool;
     private readonly ILogger _logger;
     private readonly RetryPolicy _retryPolicy;
@@ -82,7 +83,7 @@ internal sealed class DynamoDbPipeline : IDisposable
         _timeProvider = configuration.TimeProvider;
         _attemptTimeout = configuration.AttemptTimeout;
         _endpoint = configuration.Endpoint;
-        _authority = SigV4Signer.GetAuthority(_endpoint);
+        _authority = Encoding.UTF8.GetBytes(SigV4Signer.GetAuthority(_endpoint));
         _signer = new SigV4Signer(configuration.Region.Name, pool: pool);
     }
 
@@ -367,6 +368,7 @@ internal sealed class DynamoDbPipeline : IDisposable
     }
 
     // Reads into the buffer of the call, which the caller of this method releases when the attempt is over, however it ended.
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask ReadBodyAsync(HttpResponseMessage response, PooledByteBuffer buffer, CancellationToken cancellationToken)
     {
         // A Content-Length above the limit sizes no buffer: the read fails at once.

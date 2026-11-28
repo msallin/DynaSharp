@@ -367,6 +367,7 @@ public sealed class TypeArgumentAnalyzerTests
     [Arguments("""orders.Get(nope);""")]
     [Arguments("""orders.Query([Guid.Empty]);""")]
     [Arguments("""orders.Query(null, 1);""")]
+    [Arguments("""_ = orders?.ToString();""")]
     public async Task Analyze_WhatTheConstraintsTakeOrTheCompilerExplains_ReportsNothing(string statement)
     {
         // Arrange

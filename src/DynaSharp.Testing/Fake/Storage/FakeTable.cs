@@ -103,7 +103,7 @@ internal sealed class FakeTable
     public long ItemCount => _items.Count;
 
     /// <summary>Gets the size of the items.</summary>
-    public long SizeBytes => All().Sum(ItemSize.Of);
+    public long SizeBytes => _items.SizeBytes;
 
     /// <summary>Finds an index by name, global or local.</summary>
     /// <param name="name">The name.</param>
@@ -116,44 +116,52 @@ internal sealed class FakeTable
     /// <returns>The stored item, which the caller must not change, or <see langword="null"/>.</returns>
     public Item? Get(ItemKey key) => _items.Get(key.Partition, SlotKey.OfTable(key));
 
-    /// <summary>Checks an item as <see cref="Put"/> stores it, without storing it: its values, its key, the keys of the indexes and its size.</summary>
+    /// <summary>Checks an item as <see cref="Put(IReadOnlyDictionary{string, AttributeValue})"/> stores it, without storing it: its values, its key, the keys of the indexes and its size.</summary>
     /// <param name="item">The item.</param>
     /// <param name="ofRequest">
     /// Whether the item is the one a request holds, as of <c>PutItem</c>: then a size past the limit is wrong whatever the table holds, an error of the input that fails a transaction as a whole.
     /// An item an update made is too large only because of the item it started from.
     /// </param>
-    /// <returns>The item in its stored form, a copy.</returns>
+    /// <returns>The item in its stored form, a copy, with its key and its size, which <see cref="Put(CheckedItem)"/> stores.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c>: a value, the key, a key of an index or the size is not what DynamoDB accepts.</exception>
-    public Item Check(IReadOnlyDictionary<string, AttributeValue> item, bool ofRequest = false)
-    {
-        var stored = AttributeRules.Normalize(item);
-        _ = KeySchema.KeyOf(stored);
-        foreach (var index in GlobalIndexes.Concat(LocalIndexes))
-        {
-            index.KeySchema.ThrowIfInvalidIndexKey(stored, index.Name);
-        }
+    public CheckedItem Check(IReadOnlyDictionary<string, AttributeValue> item, bool ofRequest = false) => CheckStored(AttributeRules.Normalize(item), ofRequest);
 
-        if (ItemSize.Of(stored) > ItemSize.MaxItemBytes)
+    /// <summary>Checks an item that is in its stored form already, as <see cref="RequestJson.ReadItem"/> gives it, as <see cref="Check"/> does, without copying it.</summary>
+    /// <param name="stored">The item in its stored form, which no one else holds: it becomes the stored item.</param>
+    /// <param name="ofRequest">Whether the item is the one a request holds, see <see cref="Check"/>.</param>
+    /// <returns>The item, with its key and its size.</returns>
+    /// <exception cref="FakeError">A <c>ValidationException</c>: the key, a key of an index or the size is not what DynamoDB accepts.</exception>
+    public CheckedItem CheckStored(Item stored, bool ofRequest = false)
+    {
+        var key = KeySchema.KeyOf(stored);
+        ThrowIfInvalidIndexKey(GlobalIndexes, stored);
+        ThrowIfInvalidIndexKey(LocalIndexes, stored);
+        var size = ItemSize.Of(stored);
+        if (size > ItemSize.MaxItemBytes)
         {
             const string TooLarge = "Item size has exceeded the maximum allowed size";
             throw ofRequest ? FakeError.InvalidInput(TooLarge) : FakeError.Validation(TooLarge);
         }
 
-        return stored;
+        return new CheckedItem(stored, key, size);
     }
 
     /// <summary>Puts an item, replacing the one with its key.</summary>
     /// <param name="item">The item. It is checked as by <see cref="Check"/> and stored in its stored form, as a copy.</param>
     /// <returns>The item it replaced, or <see langword="null"/>.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c>: a value, the key, a key of an index or the size is not what DynamoDB accepts. Nothing changes then.</exception>
-    public Item? Put(IReadOnlyDictionary<string, AttributeValue> item)
+    public Item? Put(IReadOnlyDictionary<string, AttributeValue> item) => Put(Check(item));
+
+    /// <summary>Puts an item that <see cref="Check"/> of this table gave, replacing the one with its key.</summary>
+    /// <param name="item">The checked item, stored as it is.</param>
+    /// <returns>The item it replaced, or <see langword="null"/>.</returns>
+    public Item? Put(CheckedItem item)
     {
-        var stored = Check(item);
-        var key = KeySchema.KeyOf(stored);
+        var stored = item.Stored;
         stored.MakeReadOnly();
-        var old = Get(key);
-        _items.Set(key.Partition, SlotKey.OfTable(key), stored);
-        Reindex(old, stored);
+        var old = _items.Set(item.Key.Partition, SlotKey.OfTable(item.Key), stored, item.Size);
+        Reindex(GlobalIndexes, old, stored, item.Size);
+        Reindex(LocalIndexes, old, stored, item.Size);
         LatestStream?.Stage(old, stored);
         return old;
     }
@@ -163,11 +171,11 @@ internal sealed class FakeTable
     /// <returns>The item it removed, or <see langword="null"/>.</returns>
     public Item? Remove(ItemKey key)
     {
-        var old = Get(key);
+        var old = _items.Remove(key.Partition, SlotKey.OfTable(key));
         if (old is not null)
         {
-            _items.Remove(key.Partition, SlotKey.OfTable(key));
-            Reindex(old, null);
+            Reindex(GlobalIndexes, old, null, 0);
+            Reindex(LocalIndexes, old, null, 0);
             LatestStream?.Stage(old, null);
         }
 
@@ -176,7 +184,16 @@ internal sealed class FakeTable
 
     /// <summary>Enumerates every item of the table in key order: partitions in the order of their keys, then sort keys.</summary>
     /// <returns>The stored items.</returns>
-    public IEnumerable<Item> All() => _items.Partitions().SelectMany(static partition => partition.Value.Values);
+    public IEnumerable<Item> All()
+    {
+        foreach (var (_, items) in _items.Partitions())
+        {
+            foreach (var stored in items.Values)
+            {
+                yield return stored.Item;
+            }
+        }
+    }
 
     /// <summary>Enumerates the items of one partition of the table or an index, as a query reads them.</summary>
     /// <param name="index">The index, or <see langword="null"/> for the table.</param>
@@ -184,23 +201,12 @@ internal sealed class FakeTable
     /// <param name="range">The condition on the sort key, or <see langword="null"/> for all.</param>
     /// <param name="forward"><see langword="false"/> for <c>ScanIndexForward: false</c>.</param>
     /// <param name="exclusiveStart">The <c>ExclusiveStartKey</c>, which the caller checked against the schema: the read starts after it.</param>
-    /// <returns>The items as the store holds them: projected for an index.</returns>
-    public IEnumerable<Item> Range(FakeIndex? index, AttributeValue partition, SortKeyRange? range, bool forward, Item? exclusiveStart)
+    /// <returns>The items as the store holds them, projected for an index, with their sizes.</returns>
+    public IEnumerable<StoredItem> Range(FakeIndex? index, AttributeValue partition, SortKeyRange? range, bool forward, Item? exclusiveStart)
     {
         var store = index?.Store ?? _items;
         SlotKey? start = exclusiveStart is null ? null : SlotOf(index, exclusiveStart);
-        foreach (var (slot, item) in store.Partition(partition, forward))
-        {
-            if (start is { } after && IsAtOrBefore(slot, after, forward))
-            {
-                continue;
-            }
-
-            if (range is null || range.Admits(slot.Sort))
-            {
-                yield return item;
-            }
-        }
+        return store.Partition(partition, range, forward, start);
     }
 
     /// <summary>Enumerates the items of the table or an index, as a scan reads them: partitions in the order of their keys, and with segments, those of one segment.</summary>
@@ -208,8 +214,8 @@ internal sealed class FakeTable
     /// <param name="exclusiveStart">The <c>ExclusiveStartKey</c>, which the caller checked against the schema: the scan goes on after it.</param>
     /// <param name="segment">The segment, 0 without segments.</param>
     /// <param name="totalSegments">The number of segments, 1 without segments.</param>
-    /// <returns>The items as the store holds them.</returns>
-    public IEnumerable<Item> ScanAll(FakeIndex? index, Item? exclusiveStart, int segment, int totalSegments)
+    /// <returns>The items as the store holds them, with their sizes.</returns>
+    public IEnumerable<StoredItem> ScanAll(FakeIndex? index, Item? exclusiveStart, int segment, int totalSegments)
     {
         var store = index?.Store ?? _items;
         var keySchema = index?.KeySchema ?? KeySchema;
@@ -228,33 +234,35 @@ internal sealed class FakeTable
                 continue;
             }
 
-            foreach (var (slot, item) in items)
+            foreach (var (slot, stored) in items)
             {
-                if (order == 0 && IsAtOrBefore(slot, startSlot!.Value, forward: true))
+                if (order == 0 && ItemStore.SlotComparer.Instance.Compare(slot, startSlot!.Value) <= 0)
                 {
                     continue;
                 }
 
-                yield return item;
+                yield return stored;
             }
         }
     }
 
-    private static bool IsAtOrBefore(SlotKey slot, SlotKey start, bool forward)
+    private static void ThrowIfInvalidIndexKey(List<FakeIndex> indexes, Item item)
     {
-        var order = ItemStore.SlotComparer.Instance.Compare(slot, start);
-        return forward ? order <= 0 : order >= 0;
+        foreach (var index in indexes)
+        {
+            index.KeySchema.ThrowIfInvalidIndexKey(item, index.Name);
+        }
+    }
+
+    private static void Reindex(List<FakeIndex> indexes, Item? oldImage, Item? newImage, long newSize)
+    {
+        foreach (var index in indexes)
+        {
+            index.Reindex(oldImage, newImage, newSize);
+        }
     }
 
     // The slot an ExclusiveStartKey stands for. A key that misses an attribute of the slot has been rejected by the read before it gets here.
     private SlotKey SlotOf(FakeIndex? index, Item key) =>
         index is null ? SlotKey.OfTable(KeySchema.KeyOf(key)) : index.Locate(key).Slot;
-
-    private void Reindex(Item? oldImage, Item? newImage)
-    {
-        foreach (var index in GlobalIndexes.Concat(LocalIndexes))
-        {
-            index.Reindex(oldImage, newImage);
-        }
-    }
 }

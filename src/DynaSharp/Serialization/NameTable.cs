@@ -57,13 +57,21 @@ internal sealed class NameTable(int slots)
     /// <summary>Gets the name the JSON reader is positioned on, the cached string when the name is known.</summary>
     /// <param name="json">The JSON reader, positioned on a property name.</param>
     /// <returns>The unescaped name.</returns>
-    public string GetName(ref Utf8JsonReader json)
+    public string GetName(ref Utf8JsonReader json) => GetName(ref json, out _);
+
+    /// <summary>Gets the name the JSON reader is positioned on, the cached string when the name is known, and its <see cref="Hash"/>.</summary>
+    /// <param name="json">The JSON reader, positioned on a property name.</param>
+    /// <param name="hash">The hash of the name.</param>
+    /// <returns>The unescaped name.</returns>
+    public string GetName(ref Utf8JsonReader json, out uint hash)
     {
         // Decoding never makes text longer: neither a UTF-8 sequence nor an escape has fewer bytes than the characters it stands for.
         var raw = json.ValueSpan;
         if (raw.Length > MaxCachedLength)
         {
-            return json.GetString()!;
+            var name = json.GetString()!;
+            hash = Hash(name);
+            return name;
         }
 
         // Nearly every name is plain ASCII, which widens in a fraction of the time the general decoding takes.
@@ -73,13 +81,14 @@ internal sealed class NameTable(int slots)
             length = json.CopyString(decoded);
         }
 
-        return Intern(decoded[..length]);
+        hash = Hash(decoded[..length]);
+        return Intern(decoded[..length], hash);
     }
 
-    private string Intern(ReadOnlySpan<char> name)
+    private string Intern(ReadOnlySpan<char> name, uint hash)
     {
         var mask = _names.Length - 1;
-        var home = (int)Hash(name) & mask;
+        var home = (int)hash & mask;
         for (var probe = 0; probe < Probes; probe++)
         {
             var slot = (home + probe) & mask;

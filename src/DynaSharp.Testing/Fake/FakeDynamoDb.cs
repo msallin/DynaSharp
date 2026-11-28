@@ -163,7 +163,7 @@ public sealed partial class FakeDynamoDb
     public StubResponse Answer(RecordedRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TakeFailure(request) ?? FakeWire.Handle(_db, request.Headers.GetValueOrDefault(WireProtocol.TargetHeaderName), request.Body.Span).ToStubResponse();
+        return TakeFailure(request) ?? FakeWire.Handle(_db, request.Headers.GetValueOrDefault(WireProtocol.TargetHeaderName), request.Body).ToStubResponse();
     }
 
     /// <summary>Answers a request given as text, which is what a server in front of the fake or a raw client calls.</summary>

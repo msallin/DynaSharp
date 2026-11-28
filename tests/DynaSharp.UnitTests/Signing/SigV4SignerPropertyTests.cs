@@ -54,7 +54,7 @@ public sealed class SigV4SignerPropertyTests
         }
         else
         {
-            signer.Sign(request, signing.Authority, signing.Target, signing.PayloadSha256, signing.Credentials, signing.Time);
+            signer.Sign(request, Encoding.UTF8.GetBytes(signing.Authority), signing.Target, signing.PayloadSha256, signing.Credentials, signing.Time);
         }
     }
 

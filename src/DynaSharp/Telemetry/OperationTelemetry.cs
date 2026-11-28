@@ -19,6 +19,10 @@ internal sealed class OperationTelemetry
     private readonly string _serverAddress;
     private readonly object? _serverPort;
 
+    // The value of aws.dynamodb.table_names for one table, kept per length of the name: a client addresses a few tables, and a name that
+    // shares the slot of another replaces it.
+    private readonly string[]?[] _tableNames = new string[]?[16];
+
     /// <summary>Initializes a new instance of the <see cref="OperationTelemetry"/> class.</summary>
     /// <param name="activitySource">The source of the spans.</param>
     /// <param name="timeProvider">The clock of the durations.</param>
@@ -112,7 +116,7 @@ internal sealed class OperationTelemetry
             if (tableName is not null)
             {
                 activity.SetTag(TelemetryNames.DbCollectionName, tableName);
-                activity.SetTag(TelemetryNames.TableNames, new[] { tableName });
+                activity.SetTag(TelemetryNames.TableNames, GetTableNames(tableName));
             }
 
             activity.SetTag(TelemetryNames.CloudRegion, _regionName);
@@ -389,5 +393,17 @@ internal sealed class OperationTelemetry
         {
             tags.Add(TelemetryNames.ServerPort, _serverPort);
         }
+    }
+
+    private string[] GetTableNames(string tableName)
+    {
+        var slot = tableName.Length & (_tableNames.Length - 1);
+        var cached = _tableNames[slot];
+        if (cached is not null && string.Equals(cached[0], tableName, StringComparison.Ordinal))
+        {
+            return cached;
+        }
+
+        return _tableNames[slot] = [tableName];
     }
 }

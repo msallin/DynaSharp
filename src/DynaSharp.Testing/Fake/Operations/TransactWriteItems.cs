@@ -86,8 +86,8 @@ internal static class TransactWriteItems
             return;
         }
 
-        ThrowIfAnyConditionFails(actions);
-        var outcomes = Apply(actions);
+        var images = ThrowIfAnyConditionFails(actions);
+        var outcomes = Apply(actions, images);
         if (capacity != ReturnConsumedCapacity.None)
         {
             WriteCapacity.WriteAll(response, capacity, actions.Zip(outcomes, static (action, outcome) => Share(action, outcome)), WriteCapacity.Split.Write);
@@ -150,10 +150,12 @@ internal static class TransactWriteItems
         var item = kind == ActionKind.Put ? RequestJson.ReadItem(RequestJson.Required(body, "Item"), "Item") : null;
         var keyMap = item is null ? RequestJson.ReadItem(RequestJson.Required(body, "Key"), "Key") : null;
         ItemKey key = default;
+        CheckedItem? put = null;
         FakeError? rejected = null;
         try
         {
-            key = item is not null ? table.KeySchema.KeyOf(table.Check(item, ofRequest: true)) : table.KeySchema.ReadKey(keyMap!);
+            put = item is null ? null : table.CheckStored(item, ofRequest: true);
+            key = put?.Key ?? table.KeySchema.ReadKey(keyMap!);
         }
         catch (FakeError error) when (!error.IsInputError)
         {
@@ -174,11 +176,13 @@ internal static class TransactWriteItems
         var (condition, update) = ExpressionMembers.ReadWrite(body, kind == ActionKind.Update);
 
         var onFailure = SingleWrite.Enum(body, "ReturnValuesOnConditionCheckFailure", WireNames.ReturnValuesOnConditionCheckFailures);
-        return new Action(kind, table, key, item, condition, update, onFailure, rejected);
+        return new Action(kind, table, key, put, condition, update, onFailure, rejected);
     }
 
-    private static void ThrowIfAnyConditionFails(List<Action> actions)
+    // Gives the new item of each update, which Apply stores: the seen set keeps every item to one action, so an item is as it was here when its action is applied.
+    private static Item?[] ThrowIfAnyConditionFails(List<Action> actions)
     {
+        var images = new Item?[actions.Count];
         var reasons = new CancellationReason[actions.Count];
         var cancelled = false;
         for (var i = 0; i < actions.Count; i++)
@@ -204,7 +208,7 @@ internal static class TransactWriteItems
                 continue;
             }
 
-            if (action.Kind == ActionKind.Update && UpdateRejected(action, current) is { } updateError)
+            if (action.Kind == ActionKind.Update && UpdateRejected(action, current, out images[i]) is { } updateError)
             {
                 reasons[i] = ValidationError(updateError);
                 cancelled = true;
@@ -218,25 +222,32 @@ internal static class TransactWriteItems
         {
             throw FakeError.TransactionCanceled(reasons);
         }
+
+        return images;
     }
 
     // The update tried on its item: an error of the update, or an index key of another type in its result, is the reason of the action, and an empty index key fails the request.
     // What the table rejects of the result, such as an item over 400 KB, waits for the apply.
-    private static FakeError? UpdateRejected(Action action, Item? current)
+    private static FakeError? UpdateRejected(Action action, Item? current, out Item? image)
     {
-        Item image;
         try
         {
-            image = action.Update!.Apply(current, action.Table.KeySchema.ToItem(action.Key)).NewImage;
+            image = action.Update!.Apply(current, action.Table.KeySchema.ToItem(action.Key), updatedPaths: false).NewImage;
         }
         catch (FakeError error)
         {
+            image = null;
             return error;
         }
 
         try
         {
-            foreach (var index in action.Table.GlobalIndexes.Concat(action.Table.LocalIndexes))
+            foreach (var index in action.Table.GlobalIndexes)
+            {
+                index.KeySchema.ThrowIfInvalidIndexKey(image, index.Name);
+            }
+
+            foreach (var index in action.Table.LocalIndexes)
             {
                 index.KeySchema.ThrowIfInvalidIndexKey(image, index.Name);
             }
@@ -249,7 +260,7 @@ internal static class TransactWriteItems
         }
     }
 
-    private static List<WriteOutcome> Apply(List<Action> actions)
+    private static List<WriteOutcome> Apply(List<Action> actions, Item?[] images)
     {
         var journal = new WriteJournal();
         var outcomes = new List<WriteOutcome>(actions.Count);
@@ -262,9 +273,9 @@ internal static class TransactWriteItems
                 outcome = action.Kind switch
                 {
                     ActionKind.ConditionCheck => new WriteOutcome(action.Key, action.Table.Get(action.Key), null),
-                    ActionKind.Put => new WriteOutcome(action.Key, action.Table.Put(action.Item!), null),
+                    ActionKind.Put => new WriteOutcome(action.Key, action.Table.Put(action.Put!.Value), null),
                     ActionKind.Delete => new WriteOutcome(action.Key, action.Table.Remove(action.Key), null),
-                    _ => UpdateItem.Apply(action.Table, action.Key, action.Table.Get(action.Key), action.Update),
+                    _ => new WriteOutcome(action.Key, action.Table.Put(images[i]!), null),
                 };
             }
             catch (FakeError error) when (error.Code == "ValidationException")
@@ -307,7 +318,7 @@ internal static class TransactWriteItems
         ActionKind Kind,
         FakeTable Table,
         ItemKey Key,
-        Item? Item,
+        CheckedItem? Put,
         ParsedCondition? Condition,
         ParsedUpdate? Update,
         ReturnValuesOnConditionCheckFailure OnFailure,

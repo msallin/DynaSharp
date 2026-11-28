@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using DynaSharp.Operations;
 using DynaSharp.Requests;
 
@@ -16,6 +18,25 @@ public sealed class EnumWireNamesTests
 
         // Assert
         await Assert.That((found, value)).IsEqualTo((true, KeyType.Range));
+    }
+
+    [Test]
+    [Arguments("RANGE", true, KeyType.Range)]
+    [Arguments("\\u0052ANGE", true, KeyType.Range)]
+    [Arguments("range", false, KeyType.Unknown)]
+    [Arguments("SOMETHING_NEW", false, KeyType.Unknown)]
+    public async Task TryRead_JsonString_ReadsTheMemberWhateverTheSpelling(string jsonText, bool expectedFound, KeyType expected)
+    {
+        // Arrange
+        var names = CreateKeyTypes();
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes("\"" + jsonText + "\""));
+        reader.Read();
+
+        // Act
+        var found = names.TryRead(ref reader, out var value);
+
+        // Assert
+        await Assert.That((found, value)).IsEqualTo((expectedFound, expected));
     }
 
     [Test]

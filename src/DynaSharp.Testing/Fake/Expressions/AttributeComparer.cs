@@ -37,7 +37,7 @@ internal sealed class AttributeComparer : IComparer<AttributeValue>
                 order = CompareStrings(x.AsString(), y.AsString());
                 return true;
             case AttributeType.Number:
-                order = DecimalNumber.Parse(x.AsNumber()).CompareTo(DecimalNumber.Parse(y.AsNumber()));
+                order = DecimalNumber.Compare(x.AsNumber(), y.AsNumber());
                 return true;
             case AttributeType.Binary:
                 order = x.AsBinary().Span.SequenceCompareTo(y.AsBinary().Span);
@@ -66,7 +66,7 @@ internal sealed class AttributeComparer : IComparer<AttributeValue>
             AttributeType.List => ListsEqual(x.AsList(), y.AsList()),
             AttributeType.Map => MapsEqual(x.AsMap(), y.AsMap()),
             AttributeType.StringSet => SetsEqual(x.AsStringSet(), y.AsStringSet(), static (a, b) => string.Equals(a, b, StringComparison.Ordinal)),
-            AttributeType.NumberSet => SetsEqual(x.AsNumberSet(), y.AsNumberSet(), static (a, b) => DecimalNumber.Parse(a) == DecimalNumber.Parse(b)),
+            AttributeType.NumberSet => SetsEqual(x.AsNumberSet(), y.AsNumberSet(), static (a, b) => DecimalNumber.Compare(a, b) == 0),
             AttributeType.BinarySet => SetsEqual(x.AsBinarySet(), y.AsBinarySet(), static (a, b) => a.Span.SequenceEqual(b.Span)),
             _ => false,
         };
@@ -154,7 +154,7 @@ internal sealed class AttributeComparer : IComparer<AttributeValue>
         return true;
     }
 
-    // A set has no duplicates, so the same count and every element found means the same set.
+    // A set has no duplicates, so the same count and every element found means the same set. The stored sets are sorted, so an element is looked for at its own place first.
     private static bool SetsEqual<T>(IReadOnlyList<T> x, IReadOnlyList<T> y, Func<T, T, bool> equal)
     {
         if (x.Count != y.Count)
@@ -162,20 +162,27 @@ internal sealed class AttributeComparer : IComparer<AttributeValue>
             return false;
         }
 
-        foreach (var element in x)
+        for (var i = 0; i < x.Count; i++)
         {
-            var found = false;
-            foreach (var candidate in y)
-            {
-                found |= equal(element, candidate);
-            }
-
-            if (!found)
+            if (!equal(x[i], y[i]) && !Contains(y, x[i], equal))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private static bool Contains<T>(IReadOnlyList<T> set, T element, Func<T, T, bool> equal)
+    {
+        for (var i = 0; i < set.Count; i++)
+        {
+            if (equal(element, set[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

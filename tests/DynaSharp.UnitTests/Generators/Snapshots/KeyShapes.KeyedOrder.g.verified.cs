@@ -170,30 +170,39 @@ partial record KeyedOrder : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keyed
 
                         break;
                     case 6:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "ShipTo"u8))
+                        switch (name[1])
                         {
-                            attribute = "ShipTo";
-                            fields.ShipTo = reader.ReadAttribute<global::KeyShapes.PostalAddress?, global::DynaSharp.Serialization.NullableReferenceConverter<global::KeyShapes.PostalAddress, global::DynaSharp.Serialization.DocumentConverter<global::KeyShapes.PostalAddress>>>();
-                            fields.ShipTo__set = true;
-                            continue;
-                        }
+                            case (byte)'h':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "ShipTo"u8))
+                                {
+                                    attribute = "ShipTo";
+                                    fields.ShipTo = reader.ReadAttribute<global::KeyShapes.PostalAddress?, global::DynaSharp.Serialization.NullableReferenceConverter<global::KeyShapes.PostalAddress, global::DynaSharp.Serialization.DocumentConverter<global::KeyShapes.PostalAddress>>>();
+                                    fields.ShipTo__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Status"u8))
-                        {
-                            attribute = "Status";
-                            fields.Status = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
-                            fields.Status__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'s':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "UserId"u8))
+                                {
+                                    attribute = "UserId";
+                                    fields.UserId = reader.ReadAttribute<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>();
+                                    fields.UserId__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "UserId"u8))
-                        {
-                            attribute = "UserId";
-                            fields.UserId = reader.ReadAttribute<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>();
-                            fields.UserId__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'t':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Status"u8))
+                                {
+                                    attribute = "Status";
+                                    fields.Status = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
+                                    fields.Status__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 7:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "OrderId"u8))
@@ -526,20 +535,7 @@ partial record KeyedOrder : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keyed
             public static string Prefix() => "ORDER#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("ORDER#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "ORDER#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());
@@ -1199,20 +1195,7 @@ partial record KeyedOrder : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keyed
             public static string Prefix() => "TOTAL#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("TOTAL#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "TOTAL#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());

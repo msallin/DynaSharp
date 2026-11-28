@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using DynaSharp.Operations;
@@ -142,14 +143,22 @@ internal static class RequestJson
     {
         ThrowIfNotKind(value, JsonValueKind.Object, member, "an object");
         Item item;
+
+        // The raw text, as the request has it, encoded into a rented buffer: the reader keeps nothing of it.
+        var text = value.GetRawText();
+        var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(text));
         try
         {
-            var reader = new DynamoDbReader(Encoding.UTF8.GetBytes(value.GetRawText()));
+            var reader = new DynamoDbReader(buffer.AsSpan(0, Encoding.UTF8.GetBytes(text, buffer)));
             item = AttributeValueConverter.ReadItem(ref reader);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             throw FakeError.Validation($"Supplied AttributeValue is not valid in {member}: {exception.Message}");
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
         return AttributeRules.Normalize(item);

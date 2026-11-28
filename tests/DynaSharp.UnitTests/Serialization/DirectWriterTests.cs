@@ -38,6 +38,19 @@ public sealed class DirectWriterTests
     }
 
     [Test]
+    public async Task WriteString_EveryKindOfUtf8Text_IsTheSameAsTheJsonWriter()
+    {
+        // Arrange
+        var texts = Strings().Select(Encoding.UTF8.GetBytes).Append([0xFF, (byte)'a']).ToList();
+
+        // Act
+        var differences = texts.Where(text => Direct(writer => writer.WriteString(text.AsSpan())) != TestJson.Write(writer => writer.WriteString(text.AsSpan()))).ToList();
+
+        // Assert
+        await Assert.That(differences).IsEmpty();
+    }
+
+    [Test]
     public async Task WriteString_LoneSurrogate_ThrowsArgumentExceptionAsTheJsonWriterWay()
     {
         // Arrange

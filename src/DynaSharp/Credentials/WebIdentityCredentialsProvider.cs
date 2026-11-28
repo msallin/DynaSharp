@@ -153,11 +153,8 @@ public sealed class WebIdentityCredentialsProvider : IRefreshableCredentialsProv
     /// thrown as well.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public async ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken)
-    {
-        var outcome = await TryGetCredentialsAsync(cancellationToken).ConfigureAwait(false);
-        return outcome.GetCredentials(SourceName);
-    }
+    public ValueTask<AwsCredentials> GetCredentialsAsync(CancellationToken cancellationToken) =>
+        CredentialsOutcome.GetCredentialsAsync(_cache.GetAsync(cancellationToken), SourceName);
 
     /// <summary>
     /// Drops credentials that DynamoDB rejected as expired, so that the next <see cref="GetCredentialsAsync"/> fetches new ones.
@@ -173,10 +170,7 @@ public sealed class WebIdentityCredentialsProvider : IRefreshableCredentialsProv
         return true;
     }
 
-    internal ValueTask<CredentialsOutcome> TryGetCredentialsAsync(CancellationToken cancellationToken) =>
-        _settings is not null || !string.IsNullOrEmpty(_getEnvironmentVariable(TokenFileVariable))
-            ? _cache.GetAsync(cancellationToken)
-            : ValueTask.FromResult(CredentialsOutcome.DoesNotApply($"{TokenFileVariable} is not set"));
+    internal ValueTask<CredentialsOutcome> TryGetCredentialsAsync(CancellationToken cancellationToken) => _cache.GetAsync(cancellationToken);
 
     private static Settings Validate(string tokenFile, string roleArn, string? roleSessionName, StsOptions options)
     {
@@ -239,8 +233,11 @@ public sealed class WebIdentityCredentialsProvider : IRefreshableCredentialsProv
 
     // What botocore does: a configured endpoint goes ahead of the region and of the legacy mode, and with one the region does not matter, because the request is not signed.
     // An endpoint passed in code is botocore's endpoint_url, which goes ahead of the configured ones. Only a provider that no client made looks for the region itself.
-    private (Uri Endpoint, AwsRegion? Region, string FailureNote) ResolveEndpoint(Settings settings) =>
-        Sts.ResolveEndpoint(_getEnvironmentVariable, _readFile, settings.Endpoint, () => settings.Region ?? Sts.ResolveRegion(_getEnvironmentVariable, _readFile));
+    private (Uri Endpoint, AwsRegion? Region, string FailureNote) ResolveEndpoint(Settings settings)
+    {
+        var shared = new SharedSettings(_getEnvironmentVariable, _readFile);
+        return Sts.ResolveEndpoint(shared, settings.Endpoint, () => settings.Region ?? Sts.ResolveRegion(shared));
+    }
 
     private string ReadToken(string path)
     {
@@ -265,9 +262,13 @@ public sealed class WebIdentityCredentialsProvider : IRefreshableCredentialsProv
         return $"Action=AssumeRoleWithWebIdentity&Version=2011-06-15&RoleArn={Sts.Encode(settings.RoleArn)}&RoleSessionName={Sts.Encode(sessionName)}&WebIdentityToken={Sts.Encode(ReadToken(settings.TokenFile))}";
     }
 
-    private async ValueTask<CredentialsOutcome> FetchOutcomeAsync() => CredentialsOutcome.Found(await FetchAsync().ConfigureAwait(false));
+    // Whether the source applies is a question of each fetch, and not of each call: the cache answers those that only return the current credentials.
+    private async ValueTask<CredentialsOutcome> FetchOutcomeAsync() =>
+        _settings is not null || !string.IsNullOrEmpty(_getEnvironmentVariable(TokenFileVariable))
+            ? CredentialsOutcome.Found(await FetchAsync().ConfigureAwait(false))
+            : CredentialsOutcome.DoesNotApply($"{TokenFileVariable} is not set");
 
-    // Credentials or an exception, and nothing that could say "does not apply": that was decided before the fetch, by the variable.
+    // Credentials or an exception, and nothing that could say "does not apply": FetchOutcomeAsync decided that before, by the variable.
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The clients of CredentialsHttp are shared, and not to be disposed; SendWithRetriesAsync disposes each request.")]
     private async ValueTask<AwsCredentials> FetchAsync()
     {

@@ -61,7 +61,12 @@ public sealed class Lease : IAsyncDisposable
     private readonly Task _heartbeat;
     private readonly Lock _extending = new();
     private readonly ActivityContext _acquiredIn;
-    private TaskCompletionSource _beat = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Func<CancellationToken, ValueTask> _sendRenewal;
+    private readonly Func<CancellationToken, ValueTask> _sendRelease;
+
+    // Made by the first look at NextBeat after a beat, which only tests do, so that a beat costs nothing without one. The looks take _extending,
+    // so that two make one; a beat takes it away without the lock.
+    private TaskCompletionSource? _beat;
     private long _renewedAt;
     private int _state;
     private string? _lossReason;
@@ -74,6 +79,9 @@ public sealed class Lease : IAsyncDisposable
         Owner = owner;
         FencingToken = fencingToken;
         Duration = duration;
+        PartitionKey = LockItem.PartitionKey(name);
+        _sendRenewal = SendRenewalAsync;
+        _sendRelease = SendReleaseAsync;
         _acquiredIn = CoordinationTelemetry.ContextOf(Activity.Current);
         _renewedAt = sent;
         _ended = new CancellationTokenSource(Left(sent), locks.Time);
@@ -141,11 +149,23 @@ public sealed class Lease : IAsyncDisposable
     /// <summary>Gets the duration of the lease.</summary>
     internal TimeSpan Duration { get; }
 
+    /// <summary>Gets the partition key of the item of the lock.</summary>
+    internal AttributeValue PartitionKey { get; }
+
     /// <summary>Gets why the lease was lost, or <see langword="null"/> while it is held or once it was released.</summary>
     internal string? LossReason => Volatile.Read(ref _lossReason);
 
     /// <summary>Gets a task that completes after the heartbeat has renewed once more and armed its next wait, or has stopped.</summary>
-    internal Task NextBeat => Volatile.Read(ref _beat).Task;
+    internal Task NextBeat
+    {
+        get
+        {
+            lock (_extending)
+            {
+                return (_beat ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+            }
+        }
+    }
 
     /// <summary>
     /// Renews the lease now, outside the heartbeat, which renews it every third of its duration anyway. Useful before a step that must not start on a lease
@@ -191,7 +211,7 @@ public sealed class Lease : IAsyncDisposable
         using var activity = CoordinationTelemetry.Start(CoordinationTelemetry.ReleaseSpan, Locks.Table.Name, Name, _acquiredIn);
         try
         {
-            await Locks.Table.RetryOnConflictAsync(SendReleaseAsync, CancellationToken.None, ConflictKind.TransactionConflict).ConfigureAwait(false);
+            await Locks.Table.RetryOnConflictAsync(_sendRelease, CancellationToken.None, ConflictKind.TransactionConflict).ConfigureAwait(false);
         }
         catch (ConditionalCheckFailedException)
         {
@@ -269,7 +289,7 @@ public sealed class Lease : IAsyncDisposable
         var sent = Locks.Time.GetTimestamp();
         try
         {
-            await Locks.Table.RetryOnConflictAsync(SendRenewalAsync, cancellationToken, ConflictKind.TransactionConflict).ConfigureAwait(false);
+            await Locks.Table.RetryOnConflictAsync(_sendRenewal, cancellationToken, ConflictKind.TransactionConflict).ConfigureAwait(false);
             CoordinationTelemetry.Renew(this, null);
             return Extend(sent);
         }
@@ -294,7 +314,7 @@ public sealed class Lease : IAsyncDisposable
     // A transaction on the item, such as this lease's own IsHeld, is over within moments and leaves the lock as it was, so the write is sent again after a short wait.
     // A write that met a transaction was not applied, so sending it again is safe.
     private async ValueTask SendRenewalAsync(CancellationToken cancellationToken) =>
-        await Locks.Stamp(Locks.Table.Update(LockItem.PartitionKey(Name), LockItem.SortKeyOf(Locks.Table)))
+        await Locks.Stamp(Locks.Table.Update(PartitionKey, Locks.SortKey))
             .Set(LockItem.RecordVersion, LockItem.NewId())
             .If(Attr(LockItem.Owner).Eq(Owner))
             .ReturnOldOnFailure()
@@ -302,7 +322,7 @@ public sealed class Lease : IAsyncDisposable
             .ConfigureAwait(false);
 
     private async ValueTask SendReleaseAsync(CancellationToken cancellationToken) =>
-        await Locks.Stamp(Locks.Table.Update(LockItem.PartitionKey(Name), LockItem.SortKeyOf(Locks.Table)))
+        await Locks.Stamp(Locks.Table.Update(PartitionKey, Locks.SortKey))
             .Remove(LockItem.Owner)
             .Remove(LockItem.LeaseDuration)
             .Remove(LockItem.HolderLabel)
@@ -364,7 +384,7 @@ public sealed class Lease : IAsyncDisposable
         _ = _ended.CancelAsync();
     }
 
-    private void Beat() => Interlocked.Exchange(ref _beat, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+    private void Beat() => Interlocked.Exchange(ref _beat, null)?.TrySetResult();
 
     /// <summary>Why a lease was lost, as <c>dynasharp.lock.loss_reason</c> and the log say it.</summary>
     internal static class LossReasons

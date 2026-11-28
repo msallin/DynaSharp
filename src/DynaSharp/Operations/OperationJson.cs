@@ -28,9 +28,21 @@ internal static class OperationJson
         }
 
         json.WriteStartObject(propertyName);
-        foreach (var (name, value) in map)
+
+        // A Dictionary, which is what callers pass, has an enumerator that is not boxed.
+        if (map is Dictionary<string, string> dictionary)
         {
-            json.WriteString(name, value);
+            foreach (var (name, value) in dictionary)
+            {
+                json.WriteString(name, value);
+            }
+        }
+        else
+        {
+            foreach (var (name, value) in map)
+            {
+                json.WriteString(name, value);
+            }
         }
 
         json.WriteEndObject();
@@ -161,8 +173,20 @@ internal static class OperationJson
     // A name this library does not know, and a JSON null, read as the zero member that every enum read from the wire has
     // (Unknown, or Unspecified for an enum that is optional in requests), so they do not fail the response.
     public static TEnum ReadEnum<TEnum>(ref DynamoDbReader reader, EnumWireNames<TEnum> names)
-        where TEnum : struct, Enum =>
-        ReadString(ref reader) is { } text && names.TryGetValue(text, out var value) ? value : default;
+        where TEnum : struct, Enum
+    {
+        reader.Advance();
+        ref var json = ref reader.Json;
+        return json.TokenType != JsonTokenType.Null && names.TryRead(ref json, out var value) ? value : default;
+    }
+
+    // For a string that is most likely the one given, which is then handed out instead of a new one: what every record of a stream repeats.
+    public static string? ReadString(ref DynamoDbReader reader, string? likely)
+    {
+        reader.Advance();
+        ref var json = ref reader.Json;
+        return likely is not null && json.TokenType == JsonTokenType.String && json.ValueTextEquals(likely) ? likely : json.GetString();
+    }
 
     // DynamoDB sends timestamps as epoch seconds with a fractional part, for example 1.761901254813E9.
     public static DateTimeOffset ReadEpochSeconds(ref DynamoDbReader reader)

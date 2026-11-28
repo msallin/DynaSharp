@@ -517,6 +517,25 @@ public sealed class FanOutQueryCommandTests
     }
 
     [Test]
+    public async Task ItemsAsync_ComputedTypedKeys_ReadsEachPartition()
+    {
+        // Arrange
+        using var handler = new StubHandler(request => StubResponse.Json("{\"Items\":[{\"pk\":{\"S\":\"" + PartitionOf(request) + "\"},\"sk\":{\"S\":\"PROFILE\"},\"fullName\":{\"S\":\"Alice\"}}]}"));
+        using var client = TestClient.Create(handler);
+        static IEnumerable<PartitionKey<Customer>> Keys()
+        {
+            yield return Customer.Keys.Pk.Of("p0");
+            yield return Customer.Keys.Pk.Of("p1");
+        }
+
+        // Act
+        var customers = await client.Table<Customer>("Shop").Query(Keys()).ItemsAsync().ToListAsync();
+
+        // Assert
+        await Assert.That(string.Join(",", customers.Select(static customer => customer.Id))).IsEqualTo("p0,p1");
+    }
+
+    [Test]
     public async Task ItemsAsync_Entity_ReadsIt()
     {
         // Arrange

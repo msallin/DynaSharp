@@ -87,9 +87,9 @@ internal sealed class ExpressionWriter
     {
         var text = StartPending();
         text.Append("(attribute_not_exists("u8);
-        _placeholders.AppendName(text, attributeName);
+        var name = _placeholders.AppendName(text, attributeName);
         text.Append(") OR "u8);
-        _placeholders.AppendName(text, attributeName);
+        AppendPlaceholder(text, name);
         text.Append(" = "u8);
         _placeholders.AppendValue<long, NumberConverter<long>>(text, 0);
         text.Append((byte)')');
@@ -233,10 +233,10 @@ internal sealed class ExpressionWriter
     /// <param name="sourceName">The attribute of the item whose value it takes.</param>
     public void CopyAttribute(string attributeName, string sourceName)
     {
-        if (!HasActionOnAttribute(attributeName))
+        if (!HasActionOnAttribute(attributeName, out var name))
         {
             var text = StartAction(Clause.Set, "SET "u8);
-            _placeholders.AppendName(text, attributeName);
+            AppendName(text, attributeName, name);
             text.Append(" = "u8);
             _placeholders.AppendName(text, sourceName);
         }
@@ -253,12 +253,12 @@ internal sealed class ExpressionWriter
     public void SetMissingAttribute<T, TConverter>(string attributeName, T value)
         where TConverter : IDynamoDbConverter<T>
     {
-        if (!HasActionOnAttribute(attributeName))
+        if (!HasActionOnAttribute(attributeName, out var name))
         {
             var text = StartAction(Clause.Set, "SET "u8);
-            _placeholders.AppendName(text, attributeName);
+            name = AppendName(text, attributeName, name);
             text.Append(" = if_not_exists("u8);
-            _placeholders.AppendName(text, attributeName);
+            AppendPlaceholder(text, name);
             text.Append(", "u8);
             _placeholders.AppendValue<T, TConverter>(text, value);
             text.Append((byte)')');
@@ -274,12 +274,15 @@ internal sealed class ExpressionWriter
     /// <returns><see langword="true"/> if it was added, <see langword="false"/> if an action of the update stores what it likes there.</returns>
     public bool SetVersion(string attributeName, long version)
     {
-        if (HasActionOnAttribute(attributeName))
+        if (HasActionOnAttribute(attributeName, out var name))
         {
             return false;
         }
 
-        SetAttribute<long, NumberConverter<long>>(attributeName, version);
+        var text = StartAction(Clause.Set, "SET "u8);
+        AppendName(text, attributeName, name);
+        text.Append(" = "u8);
+        _placeholders.AppendValue<long, NumberConverter<long>>(text, version);
         return true;
     }
 
@@ -290,12 +293,12 @@ internal sealed class ExpressionWriter
     /// <param name="attributeName">The attribute of the version.</param>
     public void AdvanceMissingVersion(string attributeName)
     {
-        if (!HasActionOnAttribute(attributeName))
+        if (!HasActionOnAttribute(attributeName, out var name))
         {
             var text = StartAction(Clause.Set, "SET "u8);
-            _placeholders.AppendName(text, attributeName);
+            name = AppendName(text, attributeName, name);
             text.Append(" = if_not_exists("u8);
-            _placeholders.AppendName(text, attributeName);
+            AppendPlaceholder(text, name);
             text.Append(", "u8);
             _placeholders.AppendValue<long, NumberConverter<long>>(text, 0);
             text.Append(") + "u8);
@@ -490,6 +493,12 @@ internal sealed class ExpressionWriter
         return text.EndsWith(")"u8);
     }
 
+    private static void AppendPlaceholder(PooledByteBuffer text, int placeholder)
+    {
+        text.Append("#n"u8);
+        text.AppendNumber(placeholder);
+    }
+
     private void WriteClause(PooledByteBuffer body, ReadOnlySpan<byte> member, Clause clause)
     {
         var text = this[clause];
@@ -528,25 +537,38 @@ internal sealed class ExpressionWriter
         return text;
     }
 
-    private bool HasActionOnAttribute(string attributeName)
+    // Writes the placeholder of a name that HasActionOnAttribute found, or gives the name one.
+    private int AppendName(PooledByteBuffer text, string attributeName, int placeholder)
+    {
+        if (placeholder < 0)
+        {
+            return _placeholders.AppendName(text, attributeName);
+        }
+
+        AppendPlaceholder(text, placeholder);
+        return placeholder;
+    }
+
+    // The placeholder the name has, or -1 if it has none, goes out to the caller, which writes the name next.
+    private bool HasActionOnAttribute(string attributeName, out int placeholder)
     {
         // The scratch holds the name as a map holds it, then its placeholder if it has one: status, then #n3.
         var scratch = StartPending();
         WireJson.AppendEncoded(scratch, attributeName);
         var nameLength = scratch.WrittenCount;
         var index = _placeholders.IndexOfName(scratch.WrittenSpan);
+        placeholder = index;
         if (index >= 0)
         {
-            scratch.Append("#n"u8);
-            scratch.AppendNumber(index);
+            AppendPlaceholder(scratch, index);
         }
 
         var name = scratch.WrittenSpan[..nameLength];
-        var placeholder = scratch.WrittenSpan[nameLength..];
+        var written = scratch.WrittenSpan[nameLength..];
         var isChanged = false;
         for (var clause = Clause.Set; clause <= Clause.Delete; clause++)
         {
-            isChanged |= HasActionOn(this[clause].WrittenSpan, placeholder, name);
+            isChanged |= HasActionOn(this[clause].WrittenSpan, written, name);
         }
 
         return isChanged;

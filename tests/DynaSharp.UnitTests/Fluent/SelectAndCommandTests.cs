@@ -181,6 +181,22 @@ public sealed class SelectAndCommandTests
     }
 
     [Test]
+    [Arguments("""{"Item":{"Home":{"NULL":true},"Count":{"N":"7"}}}""")]
+    [Arguments("""{"Item":{"Count":{"N":"7"},"Home":{"M":{"City":{"S":"Bern"}}}}}""")]
+    public async Task SendAsync_NullableLeafOfANestedPathMissingAmongOthers_GivesNull(string response)
+    {
+        // Arrange
+        using var handler = new StubHandler(_ => StubResponse.Json(response));
+        using var client = TestClient.Create(handler);
+
+        // Act
+        var result = await client.Table<Handles>("Shop").Get(Handles.Keys.Of("a", 1)).Select(Handles.Attrs.Home.At(PostalAddress.Attrs.Street)).And(Handles.Attrs.Count).SendAsync();
+
+        // Assert
+        await Assert.That((result.Value.Item1 is null, result.Value.Item2)).IsEqualTo((true, 7));
+    }
+
+    [Test]
     public async Task SendAsync_NoItem_IsNotFound()
     {
         // Arrange

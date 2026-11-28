@@ -38,6 +38,19 @@ public sealed class StubResponseTests
     }
 
     [Test]
+    public async Task Body_SetToNull_ReadsNull()
+    {
+        // Arrange (outside the contract, and still what a reader gets back)
+        var response = new StubResponse { Body = null! };
+
+        // Act
+        var body = response.Body;
+
+        // Assert
+        await Assert.That(body).IsNull();
+    }
+
+    [Test]
     public async Task Json_BodyOnly_UsesStatusOk()
     {
         // Arrange (nothing to arrange)

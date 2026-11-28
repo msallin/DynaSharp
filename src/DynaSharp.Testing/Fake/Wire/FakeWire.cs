@@ -64,9 +64,9 @@ internal static class FakeWire
     /// <summary>Answers a request.</summary>
     /// <param name="db">The state.</param>
     /// <param name="target">The value of <c>X-Amz-Target</c>, or a bare operation name, or <see langword="null"/>.</param>
-    /// <param name="body">The UTF-8 body.</param>
+    /// <param name="body">The UTF-8 body, which must not change until the answer is there.</param>
     /// <returns>The answer.</returns>
-    public static FakeAnswer Handle(FakeDatabase db, string? target, ReadOnlySpan<byte> body)
+    public static FakeAnswer Handle(FakeDatabase db, string? target, ReadOnlyMemory<byte> body)
     {
         ArgumentNullException.ThrowIfNull(db);
         var requestId = Guid.NewGuid().ToString();
@@ -130,12 +130,12 @@ internal static class FakeWire
         return handler ?? throw FakeError.UnknownOperation(operation);
     }
 
-    private static JsonDocument Parse(ReadOnlySpan<byte> body)
+    private static JsonDocument Parse(ReadOnlyMemory<byte> body)
     {
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(body.ToArray(), WireJson.DocumentOptions);
+            document = JsonDocument.Parse(body, WireJson.DocumentOptions);
         }
         catch (JsonException exception)
         {

@@ -14,7 +14,8 @@ internal sealed class ParsedUpdate(string text, IReadOnlyList<UpdateAction> acti
     /// <summary>Applies the update to an item, or to the key alone for an item that does not exist yet.</summary>
     /// <param name="current">The item, or <see langword="null"/>.</param>
     /// <param name="key">The key of the request, which an update that creates the item writes.</param>
-    /// <returns>The new item, and what <c>UPDATED_OLD</c> and <c>UPDATED_NEW</c> return.</returns>
+    /// <param name="updatedPaths"><see langword="true"/> to give what <c>UPDATED_OLD</c> and <c>UPDATED_NEW</c> return.</param>
+    /// <returns>The new item, and what <c>UPDATED_OLD</c> and <c>UPDATED_NEW</c> return, or <see langword="null"/> for those when not asked for.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c> for an update DynamoDB rejects on this item.</exception>
-    public (Item NewImage, Item UpdatedOld, Item UpdatedNew) Apply(Item? current, Item key) => UpdateApplier.Apply(Actions, current, key);
+    public (Item NewImage, Item? UpdatedOld, Item? UpdatedNew) Apply(Item? current, Item key, bool updatedPaths = true) => UpdateApplier.Apply(Actions, current, key, updatedPaths);
 }

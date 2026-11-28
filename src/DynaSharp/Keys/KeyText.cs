@@ -60,16 +60,19 @@ internal static class KeyText
     /// <param name="delimiters">The delimiters of the template; ASCII, so a byte search is exact.</param>
     /// <param name="isWholeKey">Whether the segment is all of the key, as in a template of one bare placeholder.</param>
     /// <returns>The first problem, or <see cref="SegmentProblem.None"/>.</returns>
-    internal static SegmentProblem Inspect(ReadOnlySpan<byte> text, scoped ReadOnlySpan<byte> delimiters, bool isWholeKey)
+    internal static SegmentProblem Inspect(ReadOnlySpan<byte> text, scoped ReadOnlySpan<byte> delimiters, bool isWholeKey) =>
+        Utf8.IsValid(text) ? InspectWellFormed(text, delimiters, isWholeKey) : SegmentProblem.NotWellFormed;
+
+    /// <summary>Finds what keeps <paramref name="text"/> from being a segment of a key, like <see cref="Inspect"/> for text that is known to be well-formed UTF-8.</summary>
+    /// <param name="text">The UTF-8 text of one placeholder, for example what an encoder that does not replace wrote.</param>
+    /// <param name="delimiters">The delimiters to look for, empty for a segment that was cut at the first delimiter.</param>
+    /// <param name="isWholeKey">Whether the segment is all of the key, as in a template of one bare placeholder.</param>
+    /// <returns>The first problem, or <see cref="SegmentProblem.None"/>.</returns>
+    internal static SegmentProblem InspectWellFormed(ReadOnlySpan<byte> text, scoped ReadOnlySpan<byte> delimiters, bool isWholeKey)
     {
         if (text.IsEmpty)
         {
             return SegmentProblem.Empty;
-        }
-
-        if (!Utf8.IsValid(text))
-        {
-            return SegmentProblem.NotWellFormed;
         }
 
         // The rest protects the structure of a template: delimiters, and the U+10FFFF of an upper bound after a prefix. A key of one

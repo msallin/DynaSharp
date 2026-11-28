@@ -159,8 +159,10 @@ internal sealed class KeyInputChanges
                 $"This update of {writes.EntityName} changes {ListOf(template, static kind => kind != KeyInputChange.None)}, which the key template {template.Text} is made of. DynamoDB cannot update a key of a table: delete the item and put a new one.");
         }
 
-        foreach (var input in template.Inputs)
+        var inputs = template.Inputs;
+        for (var i = 0; i < inputs.Count; i++)
         {
+            var input = inputs[i];
             if (ChangedDependencyOf(input) is { } dependency)
             {
                 throw new InvalidOperationException(
@@ -231,9 +233,10 @@ internal sealed class KeyInputChanges
     // be known leaves such a key alone: on an index that is not sparse a Put has written it already, and a sparse one answers in RequireSibling.
     private bool FollowsSibling(DynamoDbKeyTemplate template, CommandState state, EntityWrites writes)
     {
-        foreach (var input in template.Inputs)
+        var inputs = template.Inputs;
+        for (var i = 0; i < inputs.Count; i++)
         {
-            if (!writes.IsTableKeyInput(input))
+            if (!writes.IsTableKeyInput(inputs[i]))
             {
                 return false;
             }
@@ -243,7 +246,7 @@ internal sealed class KeyInputChanges
         {
             if (IsKeyOf(index, template) && HasKeyWith(index, KeyInputChange.Set, writes))
             {
-                return !template.Inputs.Any(input => ValueOf(input, state, writes) is null);
+                return !LacksValue(template, state, writes);
             }
         }
 
@@ -278,7 +281,7 @@ internal sealed class KeyInputChanges
             return true;
         }
 
-        return TemplateOf(attributeName, writes) is { } template && Missing(template, state, writes).Count == 0;
+        return TemplateOf(attributeName, writes) is { } template && !LacksValue(template, state, writes);
     }
 
     private string Derive(DynamoDbKeyTemplate template, Func<object?[], string> format, CommandState state, EntityWrites writes)
@@ -307,6 +310,20 @@ internal sealed class KeyInputChanges
 
     private List<DynamoDbKeyInput> Missing(DynamoDbKeyTemplate template, CommandState state, EntityWrites writes) =>
         [.. template.Inputs.Where(input => ValueOf(input, state, writes) is null)];
+
+    private bool LacksValue(DynamoDbKeyTemplate template, CommandState state, EntityWrites writes)
+    {
+        var inputs = template.Inputs;
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            if (ValueOf(inputs[i], state, writes) is null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // Null is no value of an input, because a key takes none and a set to null is a removal.
     private object? ValueOf(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
@@ -373,9 +390,10 @@ internal sealed class KeyInputChanges
 
     private bool Touches(DynamoDbKeyTemplate template)
     {
-        foreach (var input in template.Inputs)
+        var inputs = template.Inputs;
+        for (var i = 0; i < inputs.Count; i++)
         {
-            if (Find(input).Kind != KeyInputChange.None)
+            if (Find(inputs[i]).Kind != KeyInputChange.None)
             {
                 return true;
             }
@@ -386,9 +404,10 @@ internal sealed class KeyInputChanges
 
     private bool Has(DynamoDbKeyTemplate template, KeyInputChange kind)
     {
-        foreach (var input in template.Inputs)
+        var inputs = template.Inputs;
+        for (var i = 0; i < inputs.Count; i++)
         {
-            if (Find(input).Kind == kind)
+            if (Find(inputs[i]).Kind == kind)
             {
                 return true;
             }

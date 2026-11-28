@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using DynaSharp.Mapping;
 
 namespace DynaSharp.Fluent;
@@ -121,6 +122,7 @@ internal sealed class FanOutCursor<T>
     /// <summary>Replaces the page, which must be used up, with the next one.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that the caller awaits exactly once.</returns>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     public async ValueTask ReadPageAsync(CancellationToken cancellationToken)
     {
         var state = _state!;

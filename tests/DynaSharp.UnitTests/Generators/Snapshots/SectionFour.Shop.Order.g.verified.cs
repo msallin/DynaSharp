@@ -187,55 +187,73 @@ partial record Order : __Map.IDynamoDbDiscriminated<global::Shop.Order>
 
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Lines"u8))
+                        switch (name[0])
                         {
-                            attribute = "Lines";
-                            fields.Lines = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlyList<global::Shop.LineItem>, global::DynaSharp.Serialization.ReadOnlyListConverter<global::Shop.LineItem, global::DynaSharp.Serialization.DocumentConverter<global::Shop.LineItem>>>();
-                            fields.Lines__set = true;
-                            continue;
-                        }
+                            case (byte)'L':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Lines"u8))
+                                {
+                                    attribute = "Lines";
+                                    fields.Lines = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlyList<global::Shop.LineItem>, global::DynaSharp.Serialization.ReadOnlyListConverter<global::Shop.LineItem, global::DynaSharp.Serialization.DocumentConverter<global::Shop.LineItem>>>();
+                                    fields.Lines__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Total"u8))
-                        {
-                            attribute = "Total";
-                            fields.Total = reader.ReadAttribute<decimal, global::DynaSharp.Serialization.NumberConverter<decimal>>();
-                            fields.Total__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'T':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Total"u8))
+                                {
+                                    attribute = "Total";
+                                    fields.Total = reader.ReadAttribute<decimal, global::DynaSharp.Serialization.NumberConverter<decimal>>();
+                                    fields.Total__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "ORDER"u8, "Order", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "ORDER"u8, "Order", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 6:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "ShipTo"u8))
+                        switch (name[1])
                         {
-                            attribute = "ShipTo";
-                            fields.ShipTo = reader.ReadAttribute<global::Shop.Address?, global::DynaSharp.Serialization.NullableReferenceConverter<global::Shop.Address, global::DynaSharp.Serialization.DocumentConverter<global::Shop.Address>>>();
-                            fields.ShipTo__set = true;
-                            continue;
-                        }
+                            case (byte)'h':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "ShipTo"u8))
+                                {
+                                    attribute = "ShipTo";
+                                    fields.ShipTo = reader.ReadAttribute<global::Shop.Address?, global::DynaSharp.Serialization.NullableReferenceConverter<global::Shop.Address, global::DynaSharp.Serialization.DocumentConverter<global::Shop.Address>>>();
+                                    fields.ShipTo__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Status"u8))
-                        {
-                            attribute = "Status";
-                            fields.Status = reader.ReadAttribute<global::Shop.OrderStatus, Shop_OrderStatusConverter>();
-                            fields.Status__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'s':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "UserId"u8))
+                                {
+                                    attribute = "UserId";
+                                    fields.UserId = reader.ReadAttribute<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>();
+                                    fields.UserId__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "UserId"u8))
-                        {
-                            attribute = "UserId";
-                            fields.UserId = reader.ReadAttribute<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>();
-                            fields.UserId__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'t':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Status"u8))
+                                {
+                                    attribute = "Status";
+                                    fields.Status = reader.ReadAttribute<global::Shop.OrderStatus, Shop_OrderStatusConverter>();
+                                    fields.Status__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 7:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "OrderId"u8))
@@ -576,20 +594,7 @@ partial record Order : __Map.IDynamoDbDiscriminated<global::Shop.Order>
             public static string Prefix() => "ORDER#";
 
             /// <summary>The same prefix plus U+10FFFF, above every key under it, for the upper end of a range: <c>BETWEEN Prefix(a) AND UpperBound(b)</c> includes both ends, with every key at <c>b</c>.</summary>
-            public static string UpperBound()
-            {
-                var __key = new global::DynaSharp.Keys.KeyWriter(stackalloc byte[BufferLength + 4]);
-                try
-                {
-                    __key.WriteLiteral("ORDER#"u8);
-                    __key.WriteUpperBound();
-                    return __key.ToString();
-                }
-                finally
-                {
-                    __key.Dispose();
-                }
-            }
+            public static string UpperBound() => "ORDER#\U0010ffff";
 
             /// <summary>The condition <c>begins_with</c> on the same prefix.</summary>
             public static global::DynaSharp.SortKeyCondition BeginsWith() => global::DynaSharp.SortKeyCondition.BeginsWith(Prefix());
