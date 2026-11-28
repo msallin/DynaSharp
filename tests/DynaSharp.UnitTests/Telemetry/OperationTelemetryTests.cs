@@ -34,9 +34,10 @@ public sealed class OperationTelemetryTests
         ActivitySource.AddActivityListener(listener);
         var telemetry = new OperationTelemetry(source, TimeProvider.System, "us-east-1", new Uri("http://localhost"));
         var call = new CountingCall(new CapacityReads());
+        string[] tables = ["Users", "Users", "Items", "Items"];
 
         // Act
-        var names = new[] { "Users", "Users", "Items", "Items" }.Select(table =>
+        var names = tables.Select(table =>
         {
             using var activity = telemetry.StartActivity<CountingCall, string>(call, table)!;
             return (string[])activity.GetTagItem("aws.dynamodb.table_names")!;

@@ -128,18 +128,6 @@ internal sealed class OperationTelemetry
         return activity;
     }
 
-    private string[] GetTableNames(string tableName)
-    {
-        var slot = tableName.Length & (_tableNames.Length - 1);
-        var cached = _tableNames[slot];
-        if (cached is not null && string.Equals(cached[0], tableName, StringComparison.Ordinal))
-        {
-            return cached;
-        }
-
-        return _tableNames[slot] = [tableName];
-    }
-
     /// <summary>
     /// Records what a successful response reports: its span tags and its consumed capacity. The operation hooks are not called unless
     /// the span records or the metric has a listener, so a client nobody observes pays for two checks.
@@ -405,5 +393,17 @@ internal sealed class OperationTelemetry
         {
             tags.Add(TelemetryNames.ServerPort, _serverPort);
         }
+    }
+
+    private string[] GetTableNames(string tableName)
+    {
+        var slot = tableName.Length & (_tableNames.Length - 1);
+        var cached = _tableNames[slot];
+        if (cached is not null && string.Equals(cached[0], tableName, StringComparison.Ordinal))
+        {
+            return cached;
+        }
+
+        return _tableNames[slot] = [tableName];
     }
 }

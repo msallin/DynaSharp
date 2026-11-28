@@ -26,9 +26,6 @@ public ref struct ExpressionSink
     /// <param name="utf8Text">The text. It ends up in a JSON string, so anything JSON cannot carry as it is gets escaped.</param>
     public readonly void Text(ReadOnlySpan<byte> utf8Text) => WireJson.AppendEncoded(_text, utf8Text);
 
-    // Text of the library, such as " AND " or "begins_with(", which is plain ASCII and needs no look for what to escape.
-    internal readonly void Literal(ReadOnlySpan<byte> utf8Literal) => _text.Append(utf8Literal);
-
     /// <summary>Appends a document path as placeholders.</summary>
     /// <param name="path">The path, such as <c>status</c>, <c>address.city</c> or <c>lines[2].sku</c>.</param>
     /// <exception cref="ArgumentException">The path is not valid.</exception>
@@ -80,6 +77,9 @@ public ref struct ExpressionSink
         inner.Render(ref sink);
         sink.Unwrap(term, ExpressionGroup.None);
     }
+
+    // Text of the library, such as " AND " or "begins_with(", which is plain ASCII and needs no look for what to escape.
+    internal readonly void Literal(ReadOnlySpan<byte> utf8Literal) => _text.Append(utf8Literal);
 
     // Takes the parentheses off a term that is the group written last, for a group of this operator or, with None, of any.
     private readonly void Unwrap(int term, ExpressionGroup group)

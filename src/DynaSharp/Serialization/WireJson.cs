@@ -172,7 +172,10 @@ internal static class WireJson
     {
         private readonly RenderScratch _scratch;
 
-        internal RenderedJson(RenderScratch scratch) => _scratch = scratch;
+        internal RenderedJson(RenderScratch scratch)
+        {
+            _scratch = scratch;
+        }
 
         public ReadOnlySpan<byte> WrittenSpan => _scratch.Buffer.WrittenSpan;
 
