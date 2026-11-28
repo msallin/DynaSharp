@@ -21,6 +21,32 @@ public sealed class OperationTelemetryTests
         await Assert.That(reads.Count).IsEqualTo(0);
     }
 
+    [Test]
+    public async Task StartActivity_SameAndThenAnotherTableOfTheSameLength_ReusesTheTableNamesOfTheSameTableOnly()
+    {
+        // Arrange
+        using var source = new ActivitySource(nameof(StartActivity_SameAndThenAnotherTableOfTheSameLength_ReusesTheTableNamesOfTheSameTableOnly));
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = candidate => ReferenceEquals(candidate, source),
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        var telemetry = new OperationTelemetry(source, TimeProvider.System, "us-east-1", new Uri("http://localhost"));
+        var call = new CountingCall(new CapacityReads());
+
+        // Act
+        var names = new[] { "Users", "Users", "Items", "Items" }.Select(table =>
+        {
+            using var activity = telemetry.StartActivity<CountingCall, string>(call, table)!;
+            return (string[])activity.GetTagItem("aws.dynamodb.table_names")!;
+        }).ToList();
+
+        // Assert
+        await Assert.That((ReferenceEquals(names[0], names[1]), ReferenceEquals(names[1], names[2]), names[2][0], ReferenceEquals(names[2], names[3])))
+            .IsEqualTo((true, false, "Items", true));
+    }
+
     private readonly struct CountingCall(CapacityReads reads) : IWireCall<string>
     {
         public string OperationName => "GetItem";
