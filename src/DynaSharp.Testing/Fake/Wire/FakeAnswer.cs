@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using DynaSharp.Http;
 
 namespace DynaSharp.Testing.Fake;
@@ -12,10 +11,6 @@ internal readonly record struct FakeAnswer(HttpStatusCode StatusCode, ReadOnlyMe
 {
     /// <summary>Makes the answer a response of a <see cref="StubHandler"/>, one that fits any operation, because the fake answered the operation of the request.</summary>
     /// <returns>The response.</returns>
-    public StubResponse ToStubResponse() => new()
-    {
-        StatusCode = StatusCode,
-        Body = Encoding.UTF8.GetString(Body.Span),
-        Headers = new Dictionary<string, string> { [WireProtocol.RequestIdHeaderName] = RequestId },
-    };
+    public StubResponse ToStubResponse() =>
+        StubResponse.FromUtf8(StatusCode, Body, new Dictionary<string, string> { [WireProtocol.RequestIdHeaderName] = RequestId });
 }

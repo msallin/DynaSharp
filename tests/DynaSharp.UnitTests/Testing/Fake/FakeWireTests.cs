@@ -22,7 +22,7 @@ public sealed class FakeWireTests
         var db = new FakeDatabase(TimeProvider.System);
 
         // Act
-        var answer = FakeWire.Handle(db, target, "{}"u8);
+        var answer = FakeWire.Handle(db, target, "{}"u8.ToArray());
 
         // Assert
         await Assert.That(answer.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -41,7 +41,7 @@ public sealed class FakeWireTests
         var db = new FakeDatabase(TimeProvider.System);
 
         // Act
-        var answer = FakeWire.Handle(db, target, "not even JSON"u8);
+        var answer = FakeWire.Handle(db, target, "not even JSON"u8.ToArray());
 
         // Assert
         await Assert.That(FakeCalls.SameJson(
@@ -74,8 +74,8 @@ public sealed class FakeWireTests
         var db = new FakeDatabase(TimeProvider.System);
 
         // Act
-        var first = FakeWire.Handle(db, "DescribeLimits", "{}"u8);
-        var second = FakeWire.Handle(db, "DescribeLimits", "{}"u8);
+        var first = FakeWire.Handle(db, "DescribeLimits", "{}"u8.ToArray());
+        var second = FakeWire.Handle(db, "DescribeLimits", "{}"u8.ToArray());
 
         // Assert
         await Assert.That(first.RequestId).IsNotEqualTo(second.RequestId);
@@ -88,7 +88,7 @@ public sealed class FakeWireTests
         FakeDatabase db = null!;
 
         // Act
-        var act = () => FakeWire.Handle(db, "DescribeLimits", []);
+        var act = () => FakeWire.Handle(db, "DescribeLimits", Array.Empty<byte>());
 
         // Assert
         await Assert.That(act).Throws<ArgumentNullException>();

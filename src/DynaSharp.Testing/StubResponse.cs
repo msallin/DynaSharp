@@ -44,13 +44,37 @@ namespace DynaSharp.Testing;
 /// </remarks>
 public sealed partial class StubResponse
 {
+    // A response of the fake holds the UTF-8 bytes it rendered and decodes them only for a test that reads the text; set once, before the response is shared.
+    private readonly ReadOnlyMemory<byte>? _utf8;
     private byte[]? _bodyBytes;
+    private string? _body = "{}";
+
+    /// <summary>Initializes a new instance of the <see cref="StubResponse"/> class: 200 with the body <c>{}</c>, unless the initializer sets them.</summary>
+    public StubResponse()
+    {
+    }
+
+    private StubResponse(HttpStatusCode statusCode, ReadOnlyMemory<byte> utf8, IReadOnlyDictionary<string, string>? headers)
+    {
+        StatusCode = statusCode;
+        Headers = headers;
+        _utf8 = utf8;
+        _body = null;
+    }
 
     /// <summary>Gets the HTTP status code. Defaults to <see cref="HttpStatusCode.OK"/>.</summary>
     public HttpStatusCode StatusCode { get; init; } = HttpStatusCode.OK;
 
     /// <summary>Gets the response body, normally a JSON document. Defaults to an empty JSON object. Can be any text to simulate a broken response, for example the HTML of a proxy.</summary>
-    public string Body { get; init; } = "{}";
+    public string Body
+    {
+        get => _body ?? (_utf8 is { } utf8 ? _body = Encoding.UTF8.GetString(utf8.Span) : null!);
+        init
+        {
+            _body = value;
+            _utf8 = null;
+        }
+    }
 
     /// <summary>
     /// Gets additional response headers by name, for example <c>x-amzn-RequestId</c>. Headers that belong to the content, such as
@@ -462,11 +486,18 @@ public sealed partial class StubResponse
         _ => string.Join(", ", Operations.Take(Operations.Count - 1)) + " or " + Operations[^1],
     };
 
+    /// <summary>Creates a response whose body is UTF-8 already, as the fake answers.</summary>
+    /// <param name="statusCode">The HTTP status code.</param>
+    /// <param name="body">The body, which must not change.</param>
+    /// <param name="headers">Additional response headers, or <see langword="null"/>.</param>
+    /// <returns>The response.</returns>
+    internal static StubResponse FromUtf8(HttpStatusCode statusCode, ReadOnlyMemory<byte> body, IReadOnlyDictionary<string, string>? headers) =>
+        new(statusCode, body, headers);
+
     internal HttpResponseMessage CreateMessage()
     {
         // Encoded once: a response that answers many requests (DefaultResponse) is not re-encoded each time.
-        _bodyBytes ??= Encoding.UTF8.GetBytes(Body);
-        var content = new ByteArrayContent(_bodyBytes);
+        HttpContent content = _utf8 is { } utf8 ? new ReadOnlyMemoryContent(utf8) : new ByteArrayContent(_bodyBytes ??= Encoding.UTF8.GetBytes(_body!));
         content.Headers.ContentType = new MediaTypeHeaderValue(WireProtocol.ContentType);
         var message = new HttpResponseMessage(StatusCode) { Content = content };
         if (Headers is not null)
