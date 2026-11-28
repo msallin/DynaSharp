@@ -71,7 +71,7 @@ internal sealed class TypeArgumentAnalyzer : DiagnosticAnalyzer
         {
             if (Library.Of(start.Compilation) is { } library)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 start.RegisterSyntaxNodeAction(context => AnalyzeGenericName(context, library), SyntaxKind.GenericName);
                 start.RegisterSyntaxNodeAction(context => AnalyzeInvocation(context, library, models), SyntaxKind.InvocationExpression);
             }
@@ -82,6 +82,11 @@ internal sealed class TypeArgumentAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeGenericName(SyntaxNodeAnalysisContext context, Library library)
     {
         var name = (GenericNameSyntax)context.Node;
+        if (!library.Names.Contains(name.Identifier.ValueText))
+        {
+            return;
+        }
+
         var info = context.SemanticModel.GetSymbolInfo(name, context.CancellationToken);
         var candidate = info.Symbol is INamedTypeSymbol ? null : info.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault(method => method.TypeArguments.Length == name.TypeArgumentList.Arguments.Count);
         var (declaring, parameters, arguments) = info.Symbol is INamedTypeSymbol type
@@ -115,6 +120,19 @@ internal sealed class TypeArgumentAnalyzer : DiagnosticAnalyzer
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         if (invocation.Expression is GenericNameSyntax or MemberAccessExpressionSyntax { Name: GenericNameSyntax })
+        {
+            return;
+        }
+
+        // A call that failed to bind has candidates of the name it calls, and only a name that the library declares or a verb of a stored key can be reported.
+        var called = invocation.Expression switch
+        {
+            IdentifierNameSyntax identifier => identifier,
+            MemberAccessExpressionSyntax { Name: IdentifierNameSyntax identifier } => identifier,
+            MemberBindingExpressionSyntax { Name: IdentifierNameSyntax identifier } => identifier,
+            _ => null,
+        };
+        if (called is not null && !library.Names.Contains(called.Identifier.ValueText))
         {
             return;
         }
@@ -508,6 +526,9 @@ internal sealed class TypeArgumentAnalyzer : DiagnosticAnalyzer
 
         public INamedTypeSymbol BatchWrite { get; private init; } = null!;
 
+        // What a type argument that is reported can be written or called by: a name of the library, or a verb of ShapeOf.
+        public HashSet<string> Names { get; private init; } = null!;
+
         // A compilation without the library has none of them, and one with it has all.
         public static Library? Of(Compilation compilation) => compilation.GetTypeByMetadataName("DynaSharp.Mapping.IKey`1") is { } key
             ? new()
@@ -526,6 +547,7 @@ internal sealed class TypeArgumentAnalyzer : DiagnosticAnalyzer
                 Index = compilation.GetTypeByMetadataName("DynaSharp.Index`1")!,
                 BatchGet = compilation.GetTypeByMetadataName("DynaSharp.BatchGetCommand`1")!,
                 BatchWrite = compilation.GetTypeByMetadataName("DynaSharp.BatchWriteCommand`1")!,
+                Names = NamesOf(compilation),
             }
             : null;
 
@@ -579,6 +601,13 @@ internal sealed class TypeArgumentAnalyzer : DiagnosticAnalyzer
             }
 
             return SymbolEqualityComparer.Default.Equals(definition, Addable) ? Need.Addable : Need.None;
+        }
+
+        private static HashSet<string> NamesOf(Compilation compilation)
+        {
+            var names = DynaSharpTypes.NamesDeclared(compilation);
+            names.UnionWith(["Get", "Update", "Delete", "Check", "Query"]);
+            return names;
         }
     }
 
