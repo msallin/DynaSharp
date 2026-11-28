@@ -94,7 +94,7 @@ public static class EntityTableExtensions
         where T : IDynamoDbEntity<T>
     {
         ArgumentNullException.ThrowIfNull(table);
-        return FanOutQueryCommand<T>.Start(KeysOf(partitionKeys, table.PartitionKeyName, table.Name), sortKey, table.Model, table.Model);
+        return FanOutQueryCommand<T>.Begin(KeysOf(partitionKeys, table.PartitionKeyName, table.Name), sortKey, table.Model, table.Model);
     }
 
     /// <summary>Starts a query of several partitions of a table without a schema, by the keys of any entity. It costs at least one read per partition, see <see cref="FanOutQueryCommand{T}"/>.</summary>
@@ -109,7 +109,7 @@ public static class EntityTableExtensions
         where TEntity : IDynamoDbEntity<TEntity>
     {
         ArgumentNullException.ThrowIfNull(table);
-        return FanOutQueryCommand<Item>.Start(KeysOf(partitionKeys, table.PartitionKeyName, table.Name, schemaless: true), sortKey, table.Model, table.Model);
+        return FanOutQueryCommand<Item>.Begin(KeysOf(partitionKeys, table.PartitionKeyName, table.Name, schemaless: true), sortKey, table.Model, table.Model);
     }
 
     /// <summary>
@@ -158,7 +158,7 @@ public static class EntityTableExtensions
         where T : IDynamoDbEntity<T>
     {
         ArgumentNullException.ThrowIfNull(index);
-        return FanOutQueryCommand<T>.Start(KeysOf(partitionKeys, index.PartitionKeyName, index.Name), sortKey, index.Model, index.Table.Model);
+        return FanOutQueryCommand<T>.Begin(KeysOf(partitionKeys, index.PartitionKeyName, index.Name), sortKey, index.Model, index.Table.Model);
     }
 
     /// <summary>Starts a query of several partitions of an index without a schema, by the keys of any entity. It costs at least one read per partition, see <see cref="FanOutQueryCommand{T}"/>.</summary>
@@ -173,7 +173,7 @@ public static class EntityTableExtensions
         where TEntity : IDynamoDbEntity<TEntity>
     {
         ArgumentNullException.ThrowIfNull(index);
-        return FanOutQueryCommand<Item>.Start(KeysOf(partitionKeys, index.PartitionKeyName, index.Name, schemaless: true), sortKey, index.Model, index.Table.Model);
+        return FanOutQueryCommand<Item>.Begin(KeysOf(partitionKeys, index.PartitionKeyName, index.Name, schemaless: true), sortKey, index.Model, index.Table.Model);
     }
 
     /// <summary>
@@ -312,14 +312,33 @@ public static class EntityTableExtensions
         where TEntity : IDynamoDbEntity<TEntity>
     {
         ArgumentNullException.ThrowIfNull(partitionKeys);
-        var keys = new List<AttributeValue>();
-        foreach (var key in partitionKeys)
+
+        // A list goes into the array at once; anything else is enumerated into a list first.
+        if (partitionKeys is IReadOnlyList<PartitionKey<TEntity>> list)
         {
-            ThrowIfOtherAttribute(key, attributeName, readName, schemaless);
-            keys.Add(key.Key);
+            var keys = new AttributeValue[list.Count];
+            for (var i = 0; i < keys.Length; i++)
+            {
+                keys[i] = KeyOf(list[i], attributeName, readName, schemaless);
+            }
+
+            return keys;
         }
 
-        return [.. keys];
+        var collected = new List<AttributeValue>();
+        foreach (var key in partitionKeys)
+        {
+            collected.Add(KeyOf(key, attributeName, readName, schemaless));
+        }
+
+        return [.. collected];
+    }
+
+    private static AttributeValue KeyOf<TEntity>(PartitionKey<TEntity> partitionKey, string attributeName, string readName, bool schemaless)
+        where TEntity : IDynamoDbEntity<TEntity>
+    {
+        ThrowIfOtherAttribute(partitionKey, attributeName, readName, schemaless);
+        return partitionKey.Key;
     }
 
     // The table and index of a key have one type, so this is the check the compiler cannot make, and a key of the wrong attribute would come back empty without a word from DynamoDB.

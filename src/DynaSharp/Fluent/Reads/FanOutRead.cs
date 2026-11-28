@@ -9,6 +9,9 @@ namespace DynaSharp.Fluent;
 internal static class FanOutRead<T>
     where T : IDynamoDbDocument<T>
 {
+    // A page is made for its items, up to this many: a larger page may well end early, at the end of the read.
+    private const int MaxPresizedItems = 1024;
+
     /// <summary>Reads the merged items, on enumeration.</summary>
     /// <param name="template">The request every partition is a copy of.</param>
     /// <param name="plan">The plan of the read.</param>
@@ -40,7 +43,7 @@ internal static class FanOutRead<T>
                 template.Read.Limit = pageSize;
             }
 
-            var items = new List<T>();
+            var items = new List<T>(Math.Min(pageSize, MaxPresizedItems));
             while (items.Count < pageSize && await merge.MoveNextAsync(cancellationToken).ConfigureAwait(false))
             {
                 items.Add(merge.Take());

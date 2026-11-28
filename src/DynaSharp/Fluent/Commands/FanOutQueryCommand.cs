@@ -328,8 +328,21 @@ public readonly ref struct FanOutQueryCommand<T> : IFilterable<FanOutQueryComman
     internal static FanOutQueryCommand<T> Start(IEnumerable<string> partitionKeys, SortKeyCondition sortKey, TableModel read, TableModel table)
     {
         ArgumentNullException.ThrowIfNull(partitionKeys);
-        string[] keys = [.. partitionKeys];
-        return Start(keys.AsSpan(), sortKey, read, table);
+
+        // A list goes into the keys at once; anything else is enumerated into an array first.
+        if (partitionKeys is IReadOnlyList<string> list)
+        {
+            var keys = new AttributeValue[list.Count];
+            for (var i = 0; i < keys.Length; i++)
+            {
+                keys[i] = KeyOf(list[i]);
+            }
+
+            return Begin(keys, sortKey, read, table);
+        }
+
+        string[] texts = [.. partitionKeys];
+        return Start(texts.AsSpan(), sortKey, read, table);
     }
 
     /// <summary>Starts a fan-out over string keys. A <see langword="null"/> among them counts as empty.</summary>
@@ -344,17 +357,27 @@ public readonly ref struct FanOutQueryCommand<T> : IFilterable<FanOutQueryComman
         var keys = new AttributeValue[partitionKeys.Length];
         for (var i = 0; i < keys.Length; i++)
         {
-            keys[i] = partitionKeys[i] is { } key ? key : default(AttributeValue);
+            keys[i] = KeyOf(partitionKeys[i]);
         }
 
         return Begin(keys, sortKey, read, table);
     }
 
-    private static FanOutQueryCommand<T> Begin(AttributeValue[] partitionKeys, SortKeyCondition sortKey, TableModel read, TableModel table)
+    /// <summary>Starts a fan-out over keys in an array of its own, which it takes over.</summary>
+    /// <param name="partitionKeys">The partitions, an array that nothing else holds.</param>
+    /// <param name="sortKey">The condition on the sort key, the same for all partitions.</param>
+    /// <param name="read">The table or index that is read.</param>
+    /// <param name="table">The table of it.</param>
+    /// <returns>The command.</returns>
+    /// <exception cref="ArgumentException">A partition key is empty or occurs twice, or there is a condition on a sort key and the table or index has none.</exception>
+    internal static FanOutQueryCommand<T> Begin(AttributeValue[] partitionKeys, SortKeyCondition sortKey, TableModel read, TableModel table)
     {
         var plan = FanOutPlan.Create(partitionKeys, read, table);
         return new(read.BeginFanOut(sortKey), read, plan);
     }
+
+    // A null among string keys counts as empty.
+    private static AttributeValue KeyOf(string? key) => key is { } text ? text : default(AttributeValue);
 
     private CommandState Enter() => CommandState.Enter(_state, _version, QueryOperation.Name, _table);
 

@@ -11,6 +11,9 @@ namespace DynaSharp.Fluent;
 internal static class PagedRead<TOperation, T>
     where TOperation : ICommandOperation<PageData<T>>
 {
+    // A list for a Take is made for the items it takes, up to this many: a larger Take may well end early, at the end of the read.
+    private const int MaxPresizedItems = 1024;
+
     /// <summary>Sends the next page. The key of the page before is in the state, and the key of this one lands there.</summary>
     /// <param name="state">The state of the read.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -212,7 +215,7 @@ internal static class PagedRead<TOperation, T>
             return ToPage(page, state);
         }
 
-        var items = new List<T>();
+        var items = new List<T>(Math.Min(state.Read.Take, MaxPresizedItems));
         var count = 0;
         var scannedCount = 0;
         ConsumedCapacity? capacity = null;
