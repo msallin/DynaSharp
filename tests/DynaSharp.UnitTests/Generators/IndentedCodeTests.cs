@@ -21,6 +21,25 @@ public sealed class IndentedCodeTests
     }
 
     [Test]
+    [Arguments("x", "x", "x")]
+    [Arguments("", "", "")]
+    [Arguments("ab", "ab", "ab", "ac")]
+    public async Task SwitchOnUtf8_NamesThatDifferInNoByte_TestsEachInTurn(params string[] names)
+    {
+        // Arrange (enum members can be stored under one name)
+        ArgumentNullException.ThrowIfNull(names);
+        var body = new StringBuilder();
+        var code = new IndentedCode(body, depth: 0);
+        var tests = 0;
+
+        // Act
+        code.SwitchOnUtf8("name", names, static name => name, (name, matches) => tests++);
+
+        // Assert
+        await Assert.That(tests).IsEqualTo(names.Length);
+    }
+
+    [Test]
     public async Task SwitchOnUtf8_ThreeNamesOfOneLength_ComparesEachInTheCaseOfItsByte()
     {
         // Arrange (pk and sk share their second byte, so the first one tells all three apart)

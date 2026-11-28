@@ -52,7 +52,7 @@ internal sealed class IndentedCode(StringBuilder text, int depth = 1)
     }
 
     /// <summary>
-    /// Finds UTF-8 text among names: <c>switch (name.Length)</c>, a <c>case</c> per byte length, and in it a test per name of that length, in ordinal order. A test compares the bytes, which it gives as
+    /// Finds UTF-8 text among names: <c>switch (name.Length)</c>, a <c>case</c> per byte length, and in it a test per name of that length. A test compares the bytes, which it gives as
     /// the condition of an <c>if</c>, and leaves the case with a jump of its own when it matches; the case breaks when none does. Where more than two names share a length, a <c>switch</c> on the byte
     /// that tells most of them apart comes first, so that a name is compared with the one or two it can be, and a name that is none of them with nothing.
     /// </summary>
@@ -80,10 +80,25 @@ internal sealed class IndentedCode(StringBuilder text, int depth = 1)
     private static string ByteLiteral(byte value) =>
         value is >= 0x20 and < 0x7F and not (byte)'\'' and not (byte)'\\' ? $"(byte)'{(char)value}'" : "0x" + value.ToString("X2", CultureInfo.InvariantCulture);
 
-    // Names of one length, which differ in at least one byte: the position where the most of them differ splits them, and each part that still holds more than two splits again.
+    // Names of one length: the position where the most of them differ splits them, and each part that still holds more than two splits again. Names that differ in no byte
+    // (enum members stored under one name) are tested one after the other, in ordinal order, so the first of them matches.
     private void SwitchOnByte<T>(string span, List<(T Item, byte[] Utf8)> names, Func<T, string> name, Action<T, string> test)
     {
-        if (names.Count <= 2)
+        var position = -1;
+        if (names.Count > 2)
+        {
+            var most = 1;
+            for (var at = 0; at < names[0].Utf8.Length; at++)
+            {
+                var distinct = names.Select(named => named.Utf8[at]).Distinct().Count();
+                if (distinct > most)
+                {
+                    (position, most) = (at, distinct);
+                }
+            }
+        }
+
+        if (position < 0)
         {
             foreach (var (item, _) in names)
             {
@@ -93,7 +108,6 @@ internal sealed class IndentedCode(StringBuilder text, int depth = 1)
             return;
         }
 
-        var position = Enumerable.Range(0, names[0].Utf8.Length).OrderByDescending(at => names.Select(named => named.Utf8[at]).Distinct().Count()).First();
         Line($"switch ({span}[{CodeText.Number(position)}])");
         Open();
         foreach (var part in names.GroupBy(named => named.Utf8[position]).OrderBy(static group => group.Key))
