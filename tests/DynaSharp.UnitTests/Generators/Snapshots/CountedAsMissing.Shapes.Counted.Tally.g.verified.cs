@@ -135,73 +135,97 @@ partial class Tally : __Map.IDynamoDbDiscriminated<global::Shapes.Counted.Tally>
 
                         break;
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Kept"u8))
+                        switch (name[2])
                         {
-                            attribute = "Kept";
-                            if (reader.TryReadAttribute<string, global::Shapes.Counted.Counts>(out var __v)) { fields.Kept = __v; fields.Kept__set = true; }
-                            continue;
-                        }
+                            case (byte)'m':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Name"u8))
+                                {
+                                    attribute = "Name";
+                                    if (reader.TryReadAttribute<string, global::Shapes.Counted.Counts>(out var __v)) { fields.Name = __v; fields.Name__set = true; }
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Mark"u8))
-                        {
-                            attribute = "Mark";
-                            if (reader.TryReadAttribute<global::Shapes.Counted.Label, global::Shapes.Counted.LabelConverter>(out var __v)) { fields.Mark = __v; fields.Mark__set = true; }
-                            continue;
-                        }
+                                break;
+                            case (byte)'o':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Slot"u8))
+                                {
+                                    attribute = "Slot";
+                                    if (reader.TryReadAttribute<int, global::Shapes.Counted.CountsExplicitly>(out var __v)) { fields.Slot = __v; fields.Slot__set = true; }
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Name"u8))
-                        {
-                            attribute = "Name";
-                            if (reader.TryReadAttribute<string, global::Shapes.Counted.Counts>(out var __v)) { fields.Name = __v; fields.Name__set = true; }
-                            continue;
-                        }
+                                break;
+                            case (byte)'p':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Kept"u8))
+                                {
+                                    attribute = "Kept";
+                                    if (reader.TryReadAttribute<string, global::Shapes.Counted.Counts>(out var __v)) { fields.Kept = __v; fields.Kept__set = true; }
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Note"u8))
-                        {
-                            attribute = "Note";
-                            if (reader.TryReadAttribute<string, global::Shapes.Counted.Counts>(out var __v)) { fields.Note = __v; fields.Note__set = true; }
-                            continue;
-                        }
+                                break;
+                            case (byte)'r':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Mark"u8))
+                                {
+                                    attribute = "Mark";
+                                    if (reader.TryReadAttribute<global::Shapes.Counted.Label, global::Shapes.Counted.LabelConverter>(out var __v)) { fields.Mark = __v; fields.Mark__set = true; }
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Slot"u8))
-                        {
-                            attribute = "Slot";
-                            if (reader.TryReadAttribute<int, global::Shapes.Counted.CountsExplicitly>(out var __v)) { fields.Slot = __v; fields.Slot__set = true; }
-                            continue;
-                        }
+                                break;
+                            case (byte)'t':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Note"u8))
+                                {
+                                    attribute = "Note";
+                                    if (reader.TryReadAttribute<string, global::Shapes.Counted.Counts>(out var __v)) { fields.Note = __v; fields.Note__set = true; }
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Marks"u8))
+                        switch (name[0])
                         {
-                            attribute = "Marks";
-                            fields.Marks = reader.ReadAttribute<global::System.Collections.Generic.List<global::Shapes.Counted.Label>, global::DynaSharp.Serialization.ListConverter<global::Shapes.Counted.Label, global::Shapes.Counted.LabelConverter>>();
-                            fields.Marks__set = true;
-                            continue;
-                        }
+                            case (byte)'M':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Marks"u8))
+                                {
+                                    attribute = "Marks";
+                                    fields.Marks = reader.ReadAttribute<global::System.Collections.Generic.List<global::Shapes.Counted.Label>, global::DynaSharp.Serialization.ListConverter<global::Shapes.Counted.Label, global::Shapes.Counted.LabelConverter>>();
+                                    fields.Marks__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Quiet"u8))
-                        {
-                            attribute = "Quiet";
-                            fields.Quiet = reader.ReadAttribute<int, global::Shapes.Counted.Silent>();
-                            fields.Quiet__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'Q':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Quiet"u8))
+                                {
+                                    attribute = "Quiet";
+                                    fields.Quiet = reader.ReadAttribute<int, global::Shapes.Counted.Silent>();
+                                    fields.Quiet__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Score"u8))
-                        {
-                            attribute = "Score";
-                            if (reader.TryReadAttribute<int, global::Shapes.Counted.CountsExplicitly>(out var __v)) { fields.Score = __v; fields.Score__set = true; }
-                            continue;
-                        }
+                                break;
+                            case (byte)'S':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Score"u8))
+                                {
+                                    attribute = "Score";
+                                    if (reader.TryReadAttribute<int, global::Shapes.Counted.CountsExplicitly>(out var __v)) { fields.Score = __v; fields.Score__set = true; }
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "TALLY"u8, "Tally", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "TALLY"u8, "Tally", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 9:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "MaybeMark"u8))

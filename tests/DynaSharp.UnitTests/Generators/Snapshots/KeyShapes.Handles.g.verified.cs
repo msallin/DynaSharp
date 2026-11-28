@@ -184,115 +184,153 @@ partial record Handles : __Map.IDynamoDbDiscriminated<global::KeyShapes.Handles>
 
                         break;
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Home"u8))
+                        switch (name[0])
                         {
-                            attribute = "Home";
-                            fields.Home = reader.ReadAttribute<global::KeyShapes.PostalAddress?, global::DynaSharp.Serialization.NullableReferenceConverter<global::KeyShapes.PostalAddress, global::DynaSharp.Serialization.DocumentConverter<global::KeyShapes.PostalAddress>>>();
-                            fields.Home__set = true;
-                            continue;
-                        }
+                            case (byte)'H':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Home"u8))
+                                {
+                                    attribute = "Home";
+                                    fields.Home = reader.ReadAttribute<global::KeyShapes.PostalAddress?, global::DynaSharp.Serialization.NullableReferenceConverter<global::KeyShapes.PostalAddress, global::DynaSharp.Serialization.DocumentConverter<global::KeyShapes.PostalAddress>>>();
+                                    fields.Home__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Plan"u8))
-                        {
-                            attribute = "Plan";
-                            fields.Plan = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
-                            fields.Plan__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'P':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Plan"u8))
+                                {
+                                    attribute = "Plan";
+                                    fields.Plan = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
+                                    fields.Plan__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Tags"u8))
-                        {
-                            attribute = "Tags";
-                            fields.Tags = reader.ReadAttribute<global::System.Collections.Generic.HashSet<string>, global::DynaSharp.Serialization.HashSetConverter<string, global::DynaSharp.Serialization.StringSetElement>>();
-                            fields.Tags__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'T':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Tags"u8))
+                                {
+                                    attribute = "Tags";
+                                    fields.Tags = reader.ReadAttribute<global::System.Collections.Generic.HashSet<string>, global::DynaSharp.Serialization.HashSetConverter<string, global::DynaSharp.Serialization.StringSetElement>>();
+                                    fields.Tags__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Count"u8))
+                        switch (name[0])
                         {
-                            attribute = "Count";
-                            fields.Count = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
-                            fields.Count__set = true;
-                            continue;
-                        }
+                            case (byte)'C':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Count"u8))
+                                {
+                                    attribute = "Count";
+                                    fields.Count = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
+                                    fields.Count__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Plans"u8))
-                        {
-                            attribute = "Plans";
-                            fields.Plans = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::KeyShapes.Plan>, global::DynaSharp.Serialization.HashSetConverter<global::KeyShapes.Plan, KeyShapes_PlanConverter>>();
-                            fields.Plans__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'P':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Plans"u8))
+                                {
+                                    attribute = "Plans";
+                                    fields.Plans = reader.ReadAttribute<global::System.Collections.Generic.HashSet<global::KeyShapes.Plan>, global::DynaSharp.Serialization.HashSetConverter<global::KeyShapes.Plan, KeyShapes_PlanConverter>>();
+                                    fields.Plans__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Total"u8))
-                        {
-                            attribute = "Total";
-                            fields.Total = reader.ReadAttribute<long?, global::DynaSharp.Serialization.NullableConverter<long, global::DynaSharp.Serialization.NumberConverter<long>>>();
-                            fields.Total__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'T':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Total"u8))
+                                {
+                                    attribute = "Total";
+                                    fields.Total = reader.ReadAttribute<long?, global::DynaSharp.Serialization.NullableConverter<long, global::DynaSharp.Serialization.NumberConverter<long>>>();
+                                    fields.Total__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "HANDLES"u8, "Handles", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "HANDLES"u8, "Handles", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 6:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Scores"u8))
+                        switch (name[1])
                         {
-                            attribute = "Scores";
-                            fields.Scores = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlySet<int>, global::DynaSharp.Serialization.ReadOnlySetConverter<int, global::DynaSharp.Serialization.NumberSetElement<int>>>();
-                            fields.Scores__set = true;
-                            continue;
-                        }
+                            case (byte)'c':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Scores"u8))
+                                {
+                                    attribute = "Scores";
+                                    fields.Scores = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlySet<int>, global::DynaSharp.Serialization.ReadOnlySetConverter<int, global::DynaSharp.Serialization.NumberSetElement<int>>>();
+                                    fields.Scores__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Secret"u8))
-                        {
-                            attribute = "Secret";
-                            fields.Secret = reader.ReadAttribute<string, global::KeyShapes.SecretConverter>();
-                            fields.Secret__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'e':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Secret"u8))
+                                {
+                                    attribute = "Secret";
+                                    fields.Secret = reader.ReadAttribute<string, global::KeyShapes.SecretConverter>();
+                                    fields.Secret__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "hidden"u8))
-                        {
-                            attribute = "hidden";
-                            fields.Hidden = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Hidden__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'i':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "hidden"u8))
+                                {
+                                    attribute = "hidden";
+                                    fields.Hidden = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Hidden__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 7:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "History"u8))
+                        switch (name[0])
                         {
-                            attribute = "History";
-                            fields.History = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlyList<global::KeyShapes.Plan>, global::DynaSharp.Serialization.ReadOnlyListConverter<global::KeyShapes.Plan, KeyShapes_PlanConverter>>();
-                            fields.History__set = true;
-                            continue;
-                        }
+                            case (byte)'H':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "History"u8))
+                                {
+                                    attribute = "History";
+                                    fields.History = reader.ReadAttribute<global::System.Collections.Generic.IReadOnlyList<global::KeyShapes.Plan>, global::DynaSharp.Serialization.ReadOnlyListConverter<global::KeyShapes.Plan, KeyShapes_PlanConverter>>();
+                                    fields.History__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "list[0]"u8))
-                        {
-                            attribute = "list[0]";
-                            fields.Bracketed = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Bracketed__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'l':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "list[0]"u8))
+                                {
+                                    attribute = "list[0]";
+                                    fields.Bracketed = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Bracketed__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "renamed"u8))
-                        {
-                            attribute = "renamed";
-                            fields.Original = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Original__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'r':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "renamed"u8))
+                                {
+                                    attribute = "renamed";
+                                    fields.Original = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Original__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 8:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "Features"u8))

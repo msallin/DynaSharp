@@ -137,29 +137,38 @@ partial class Member : __Map.IDynamoDbDiscriminated<global::Shapes.OmitEmpty.Mem
 
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Label"u8))
+                        switch (name[0])
                         {
-                            attribute = "Label";
-                            fields.Label = reader.ReadAttribute<string?, global::DynaSharp.Serialization.NullableReferenceConverter<string, global::DynaSharp.Serialization.StringConverter>>();
-                            fields.Label__set = true;
-                            continue;
-                        }
+                            case (byte)'L':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Label"u8))
+                                {
+                                    attribute = "Label";
+                                    fields.Label = reader.ReadAttribute<string?, global::DynaSharp.Serialization.NullableReferenceConverter<string, global::DynaSharp.Serialization.StringConverter>>();
+                                    fields.Label__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Motto"u8))
-                        {
-                            attribute = "Motto";
-                            fields.Motto = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Motto__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'M':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Motto"u8))
+                                {
+                                    attribute = "Motto";
+                                    fields.Motto = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Motto__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "MEMBER"u8, "Member", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "MEMBER"u8, "Member", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                 }
 

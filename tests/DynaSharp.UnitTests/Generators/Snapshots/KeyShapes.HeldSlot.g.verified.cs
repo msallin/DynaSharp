@@ -114,29 +114,38 @@ partial record HeldSlot : __Map.IDynamoDbDiscriminated<global::KeyShapes.HeldSlo
 
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Owner"u8))
+                        switch (name[0])
                         {
-                            attribute = "Owner";
-                            fields.Owner = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Owner__set = true;
-                            continue;
-                        }
+                            case (byte)'O':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Owner"u8))
+                                {
+                                    attribute = "Owner";
+                                    fields.Owner = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Owner__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Start"u8))
-                        {
-                            attribute = "Start";
-                            fields.Start = reader.ReadAttribute<global::System.DateTimeOffset, global::DynaSharp.Serialization.DateTimeOffsetConverter>();
-                            fields.Start__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'S':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Start"u8))
+                                {
+                                    attribute = "Start";
+                                    fields.Start = reader.ReadAttribute<global::System.DateTimeOffset, global::DynaSharp.Serialization.DateTimeOffsetConverter>();
+                                    fields.Start__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "HELDSLOT"u8, "HeldSlot", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "HELDSLOT"u8, "HeldSlot", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                 }
 

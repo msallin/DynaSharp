@@ -122,29 +122,38 @@ partial class Price : __Map.IDynamoDbDiscriminated<global::Shapes.ExplicitConver
 
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Gross"u8))
+                        switch (name[0])
                         {
-                            attribute = "Gross";
-                            fields.Gross = reader.ReadAttribute<global::Shapes.ExplicitConverters.Cents?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.ExplicitConverters.Cents, global::Shapes.ExplicitConverters.CentsConverter>>();
-                            fields.Gross__set = true;
-                            continue;
-                        }
+                            case (byte)'G':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Gross"u8))
+                                {
+                                    attribute = "Gross";
+                                    fields.Gross = reader.ReadAttribute<global::Shapes.ExplicitConverters.Cents?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.ExplicitConverters.Cents, global::Shapes.ExplicitConverters.CentsConverter>>();
+                                    fields.Gross__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Label"u8))
-                        {
-                            attribute = "Label";
-                            fields.Label = reader.ReadAttribute<global::Shapes.ExplicitConverters.Tag?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.ExplicitConverters.Tag, global::Shapes.ExplicitConverters.TagConverter>>();
-                            fields.Label__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'L':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Label"u8))
+                                {
+                                    attribute = "Label";
+                                    fields.Label = reader.ReadAttribute<global::Shapes.ExplicitConverters.Tag?, global::DynaSharp.Serialization.NullableConverter<global::Shapes.ExplicitConverters.Tag, global::Shapes.ExplicitConverters.TagConverter>>();
+                                    fields.Label__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "PRICE"u8, "Price", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "PRICE"u8, "Price", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 6:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "Labels"u8))

@@ -158,37 +158,48 @@ partial class Roster : __Map.IDynamoDbDiscriminated<global::Shapes.Omitted.Roste
 
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Quiet"u8))
+                        switch (name[0])
                         {
-                            attribute = "Quiet";
-                            fields.Quiet = reader.ReadAttribute<int, global::Shapes.Omitted.Silent>();
-                            fields.Quiet__set = true;
-                            continue;
-                        }
+                            case (byte)'Q':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Quiet"u8))
+                                {
+                                    attribute = "Quiet";
+                                    fields.Quiet = reader.ReadAttribute<int, global::Shapes.Omitted.Silent>();
+                                    fields.Quiet__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Score"u8))
-                        {
-                            attribute = "Score";
-                            fields.Score = reader.ReadAttribute<int, global::Shapes.Omitted.AnswersExplicitly>();
-                            fields.Score__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'S':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Score"u8))
+                                {
+                                    attribute = "Score";
+                                    fields.Score = reader.ReadAttribute<int, global::Shapes.Omitted.AnswersExplicitly>();
+                                    fields.Score__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Total"u8))
-                        {
-                            attribute = "Total";
-                            fields.Total = reader.ReadAttribute<global::Shapes.Omitted.Money, global::Shapes.Omitted.MoneyConverter>();
-                            fields.Total__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'T':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Total"u8))
+                                {
+                                    attribute = "Total";
+                                    fields.Total = reader.ReadAttribute<global::Shapes.Omitted.Money, global::Shapes.Omitted.MoneyConverter>();
+                                    fields.Total__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "ROSTER"u8, "Roster", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "ROSTER"u8, "Roster", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 7:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "Amounts"u8))

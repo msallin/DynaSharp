@@ -170,30 +170,39 @@ partial record KeyedOrder : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keyed
 
                         break;
                     case 6:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "ShipTo"u8))
+                        switch (name[1])
                         {
-                            attribute = "ShipTo";
-                            fields.ShipTo = reader.ReadAttribute<global::KeyShapes.PostalAddress?, global::DynaSharp.Serialization.NullableReferenceConverter<global::KeyShapes.PostalAddress, global::DynaSharp.Serialization.DocumentConverter<global::KeyShapes.PostalAddress>>>();
-                            fields.ShipTo__set = true;
-                            continue;
-                        }
+                            case (byte)'h':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "ShipTo"u8))
+                                {
+                                    attribute = "ShipTo";
+                                    fields.ShipTo = reader.ReadAttribute<global::KeyShapes.PostalAddress?, global::DynaSharp.Serialization.NullableReferenceConverter<global::KeyShapes.PostalAddress, global::DynaSharp.Serialization.DocumentConverter<global::KeyShapes.PostalAddress>>>();
+                                    fields.ShipTo__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Status"u8))
-                        {
-                            attribute = "Status";
-                            fields.Status = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
-                            fields.Status__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'s':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "UserId"u8))
+                                {
+                                    attribute = "UserId";
+                                    fields.UserId = reader.ReadAttribute<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>();
+                                    fields.UserId__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "UserId"u8))
-                        {
-                            attribute = "UserId";
-                            fields.UserId = reader.ReadAttribute<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>();
-                            fields.UserId__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'t':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Status"u8))
+                                {
+                                    attribute = "Status";
+                                    fields.Status = reader.ReadAttribute<global::KeyShapes.Plan, KeyShapes_PlanConverter>();
+                                    fields.Status__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 7:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "OrderId"u8))

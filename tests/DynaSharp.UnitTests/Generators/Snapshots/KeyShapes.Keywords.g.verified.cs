@@ -86,29 +86,38 @@ partial class Keywords : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keywords
                 switch (name.Length)
                 {
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                        switch (name[0])
                         {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "KEYWORDS"u8, "Keywords", "_type");
-                            continue;
-                        }
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "KEYWORDS"u8, "Keywords", "_type");
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "class"u8))
-                        {
-                            attribute = "class";
-                            fields.@class = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.class__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'c':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "class"u8))
+                                {
+                                    attribute = "class";
+                                    fields.@class = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.class__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "event"u8))
-                        {
-                            attribute = "event";
-                            fields.@event = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.event__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'e':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "event"u8))
+                                {
+                                    attribute = "event";
+                                    fields.@event = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.event__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                 }
 

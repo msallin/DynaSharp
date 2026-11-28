@@ -135,29 +135,38 @@ partial record Unranged : __Map.IDynamoDbDiscriminated<global::KeyShapes.Unrange
 
                         break;
                     case 5:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Count"u8))
+                        switch (name[0])
                         {
-                            attribute = "Count";
-                            fields.Count = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
-                            fields.Count__set = true;
-                            continue;
-                        }
+                            case (byte)'C':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Count"u8))
+                                {
+                                    attribute = "Count";
+                                    fields.Count = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
+                                    fields.Count__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Money"u8))
-                        {
-                            attribute = "Money";
-                            fields.Money = reader.ReadAttribute<decimal, global::DynaSharp.Serialization.NumberConverter<decimal>>();
-                            fields.Money__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'M':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Money"u8))
+                                {
+                                    attribute = "Money";
+                                    fields.Money = reader.ReadAttribute<decimal, global::DynaSharp.Serialization.NumberConverter<decimal>>();
+                                    fields.Money__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
-                        {
-                            attribute = "_type";
-                            __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "UNRANGED"u8, "Unranged", "_type");
-                            continue;
-                        }
+                                break;
+                            case (byte)'_':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
+                                {
+                                    attribute = "_type";
+                                    __Ser.ConverterChecks.ExpectDiscriminator(ref reader, "UNRANGED"u8, "Unranged", "_type");
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 11:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "byaddresssk"u8))

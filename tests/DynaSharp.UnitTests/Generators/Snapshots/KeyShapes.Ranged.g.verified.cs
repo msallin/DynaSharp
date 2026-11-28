@@ -120,30 +120,39 @@ partial record Ranged : __Map.IDynamoDbDiscriminated<global::KeyShapes.Ranged>
 
                         break;
                     case 4:
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "From"u8))
+                        switch (name[0])
                         {
-                            attribute = "From";
-                            fields.From = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
-                            fields.From__set = true;
-                            continue;
-                        }
+                            case (byte)'F':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "From"u8))
+                                {
+                                    attribute = "From";
+                                    fields.From = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
+                                    fields.From__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Name"u8))
-                        {
-                            attribute = "Name";
-                            fields.Name = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
-                            fields.Name__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'N':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Name"u8))
+                                {
+                                    attribute = "Name";
+                                    fields.Name = reader.ReadAttribute<string, global::DynaSharp.Serialization.StringConverter>();
+                                    fields.Name__set = true;
+                                    continue;
+                                }
 
-                        if (global::System.MemoryExtensions.SequenceEqual(name, "Seat"u8))
-                        {
-                            attribute = "Seat";
-                            fields.Seat = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
-                            fields.Seat__set = true;
-                            continue;
-                        }
+                                break;
+                            case (byte)'S':
+                                if (global::System.MemoryExtensions.SequenceEqual(name, "Seat"u8))
+                                {
+                                    attribute = "Seat";
+                                    fields.Seat = reader.ReadAttribute<int, global::DynaSharp.Serialization.NumberConverter<int>>();
+                                    fields.Seat__set = true;
+                                    continue;
+                                }
 
+                                break;
+                        }
                         break;
                     case 5:
                         if (global::System.MemoryExtensions.SequenceEqual(name, "_type"u8))
