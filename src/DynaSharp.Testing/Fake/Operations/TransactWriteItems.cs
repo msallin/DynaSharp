@@ -150,10 +150,12 @@ internal static class TransactWriteItems
         var item = kind == ActionKind.Put ? RequestJson.ReadItem(RequestJson.Required(body, "Item"), "Item") : null;
         var keyMap = item is null ? RequestJson.ReadItem(RequestJson.Required(body, "Key"), "Key") : null;
         ItemKey key = default;
+        CheckedItem? put = null;
         FakeError? rejected = null;
         try
         {
-            key = item is not null ? table.KeySchema.KeyOf(table.Check(item, ofRequest: true)) : table.KeySchema.ReadKey(keyMap!);
+            put = item is null ? null : table.CheckStored(item, ofRequest: true);
+            key = put?.Key ?? table.KeySchema.ReadKey(keyMap!);
         }
         catch (FakeError error) when (!error.IsInputError)
         {
@@ -174,7 +176,7 @@ internal static class TransactWriteItems
         var (condition, update) = ExpressionMembers.ReadWrite(body, kind == ActionKind.Update);
 
         var onFailure = SingleWrite.Enum(body, "ReturnValuesOnConditionCheckFailure", WireNames.ReturnValuesOnConditionCheckFailures);
-        return new Action(kind, table, key, item, condition, update, onFailure, rejected);
+        return new Action(kind, table, key, put, condition, update, onFailure, rejected);
     }
 
     private static void ThrowIfAnyConditionFails(List<Action> actions)
@@ -262,7 +264,7 @@ internal static class TransactWriteItems
                 outcome = action.Kind switch
                 {
                     ActionKind.ConditionCheck => new WriteOutcome(action.Key, action.Table.Get(action.Key), null),
-                    ActionKind.Put => new WriteOutcome(action.Key, action.Table.Put(action.Item!), null),
+                    ActionKind.Put => new WriteOutcome(action.Key, action.Table.Put(action.Put!.Value), null),
                     ActionKind.Delete => new WriteOutcome(action.Key, action.Table.Remove(action.Key), null),
                     _ => UpdateItem.Apply(action.Table, action.Key, action.Table.Get(action.Key), action.Update),
                 };
@@ -307,7 +309,7 @@ internal static class TransactWriteItems
         ActionKind Kind,
         FakeTable Table,
         ItemKey Key,
-        Item? Item,
+        CheckedItem? Put,
         ParsedCondition? Condition,
         ParsedUpdate? Update,
         ReturnValuesOnConditionCheckFailure OnFailure,

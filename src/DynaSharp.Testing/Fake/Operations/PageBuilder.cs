@@ -44,7 +44,7 @@ internal static class PageBuilder
     /// A <c>ValidationException</c> for a <c>Select</c> that does not fit the projection or the index, for a filter of a query or a projection of a global index that reads what the
     /// index does not project, before anything is read.
     /// </exception>
-    public static Page Build(IEnumerable<Item> items, PageOptions options)
+    public static Page Build(IEnumerable<StoredItem> items, PageOptions options)
     {
         var unprojected = options.Index is { } read ? options.FilterAttributes.Where(attribute => !read.Projects(attribute)).Order(StringComparer.Ordinal).ToList() : [];
         if (unprojected.Count > 0 && options.IsQuery)
@@ -71,9 +71,9 @@ internal static class PageBuilder
         using var pending = items.GetEnumerator();
         while (pending.MoveNext())
         {
-            var entry = pending.Current;
+            var (entry, size) = pending.Current;
             scanned++;
-            bytes += ItemSize.Of(entry);
+            bytes += size;
             var source = fetches ? Source(entry, select, options, ref fetchUnits) : entry;
             if (options.Filter is null || options.Filter(filterReadsTable ? options.Table.Get(options.Table.KeySchema.KeyOf(entry))! : source))
             {
@@ -186,11 +186,21 @@ internal static class PageBuilder
     private static Item KeyOf(Item entry, PageOptions options)
     {
         var key = new Item(4);
-        foreach (var name in options.Table.KeySchema.Names.Concat(options.Index?.KeySchema.Names ?? []))
+        AddKey(key, entry, options.Table.KeySchema);
+        if (options.Index is { } index)
         {
-            key[name] = entry[name];
+            AddKey(key, entry, index.KeySchema);
         }
 
         return key;
+    }
+
+    private static void AddKey(Item key, Item entry, KeySchema keySchema)
+    {
+        key[keySchema.PartitionKeyName] = entry[keySchema.PartitionKeyName];
+        if (keySchema.SortKeyName is { } sortKeyName)
+        {
+            key[sortKeyName] = entry[sortKeyName];
+        }
     }
 }

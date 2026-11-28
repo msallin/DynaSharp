@@ -40,6 +40,21 @@ public sealed class FakeIndexTests
     }
 
     [Test]
+    public async Task Reindex_KeysOnly_CountsTheSizeOfTheProjectedItems()
+    {
+        // Arrange
+        var index = new FakeIndex("ByStatus", new KeySchema("status", ScalarAttributeType.String), new IndexProjection { ProjectionType = ProjectionType.KeysOnly }, true, TableKey);
+        Item moved = new() { ["pk"] = "c", ["sk"] = "o1", ["status"] = "closed", ["total"] = 5 };
+        index.Reindex(null, Order, ItemSize.Of(Order));
+
+        // Act
+        index.Reindex(Order, moved, ItemSize.Of(moved));
+
+        // Assert
+        await Assert.That((index.ItemCount, index.SizeBytes)).IsEqualTo((1L, ItemSize.Of(index.Project(moved))));
+    }
+
+    [Test]
     public async Task Backfill_ItemsWithAnEmptyOrTooLargeKey_LeavesThemOut()
     {
         // Arrange

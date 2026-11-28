@@ -34,7 +34,7 @@ internal static class BatchWriteItem
         {
             foreach (var (table, key, item) in writes)
             {
-                var outcome = item is null ? new WriteOutcome(key, table.Remove(key), null) : new WriteOutcome(key, table.Put(item), null);
+                var outcome = item is null ? new WriteOutcome(key, table.Remove(key), null) : new WriteOutcome(key, table.Put(table.CheckStored(item)), null);
                 journal.Record(table, key, outcome.OldImage);
                 outcomes.Add((table, outcome with { NewImage = table.Get(key) }));
             }

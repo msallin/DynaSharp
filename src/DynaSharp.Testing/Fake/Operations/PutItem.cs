@@ -34,9 +34,9 @@ internal static class PutItem
         var item = RequestJson.ReadItem(RequestJson.Required(request, "Item"), "Item");
         var options = SingleWrite.Read(request, Name);
         var table = db.GetTable(tableName);
-        var key = table.KeySchema.KeyOf(table.Check(item));
-        options.ThrowIfConditionFails(table.Get(key));
-        var old = table.Put(item);
-        options.Answer(response, table, new WriteOutcome(key, old, table.Get(key)));
+        var stored = table.CheckStored(item);
+        options.ThrowIfConditionFails(table.Get(stored.Key));
+        var old = table.Put(stored);
+        options.Answer(response, table, new WriteOutcome(stored.Key, old, stored.Stored));
     }
 }

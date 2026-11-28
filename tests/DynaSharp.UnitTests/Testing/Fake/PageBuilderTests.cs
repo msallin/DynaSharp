@@ -472,7 +472,7 @@ public sealed class PageBuilderTests
 
     private static Item Order(int i) => new() { ["pk"] = "c", ["sk"] = i, ["status"] = $"s{i}", ["customer"] = "k", ["v"] = i };
 
-    private static IEnumerable<Item> Read(FakeTable table) => table.Range(null, "c", null, forward: true, exclusiveStart: null);
+    private static IEnumerable<StoredItem> Read(FakeTable table) => table.Range(null, "c", null, forward: true, exclusiveStart: null);
 
     private static PageOptions Options(FakeTable table, FakeIndex? index = null) => new(null, null, null, SelectKind.Unspecified, false, table, index);
 
