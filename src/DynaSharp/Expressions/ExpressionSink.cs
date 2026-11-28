@@ -26,6 +26,9 @@ public ref struct ExpressionSink
     /// <param name="utf8Text">The text. It ends up in a JSON string, so anything JSON cannot carry as it is gets escaped.</param>
     public readonly void Text(ReadOnlySpan<byte> utf8Text) => WireJson.AppendEncoded(_text, utf8Text);
 
+    // Text of the library, such as " AND " or "begins_with(", which is plain ASCII and needs no look for what to escape.
+    internal readonly void Literal(ReadOnlySpan<byte> utf8Literal) => _text.Append(utf8Literal);
+
     /// <summary>Appends a document path as placeholders.</summary>
     /// <param name="path">The path, such as <c>status</c>, <c>address.city</c> or <c>lines[2].sku</c>.</param>
     /// <exception cref="ArgumentException">The path is not valid.</exception>
@@ -53,14 +56,14 @@ public ref struct ExpressionSink
         where TRight : ICondition
     {
         var start = sink._text.WrittenCount;
-        sink.Text("("u8);
+        sink.Literal("("u8);
         left.Render(ref sink);
         sink.Unwrap(start + 1, group);
-        sink.Text(group == ExpressionGroup.And ? " AND "u8 : " OR "u8);
+        sink.Literal(group == ExpressionGroup.And ? " AND "u8 : " OR "u8);
         var term = sink._text.WrittenCount;
         right.Render(ref sink);
         sink.Unwrap(term, group);
-        sink.Text(")"u8);
+        sink.Literal(")"u8);
         sink._groupStart = start;
         sink._groupEnd = sink._text.WrittenCount;
         sink._group = group;

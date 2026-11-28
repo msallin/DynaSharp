@@ -25,10 +25,10 @@ public readonly struct Contains<T, TConverter> : ICondition
     /// <inheritdoc/>
     public void Render(ref ExpressionSink sink)
     {
-        sink.Text("contains("u8);
+        sink.Literal("contains("u8);
         sink.Path(_path);
-        sink.Text(", "u8);
+        sink.Literal(", "u8);
         sink.Value<T, TConverter>(_operand);
-        sink.Text(")"u8);
+        sink.Literal(")"u8);
     }
 }

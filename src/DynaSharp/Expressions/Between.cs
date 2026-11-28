@@ -29,9 +29,9 @@ public readonly struct Between<T, TConverter> : ICondition
     public void Render(ref ExpressionSink sink)
     {
         sink.Path(_path);
-        sink.Text(" BETWEEN "u8);
+        sink.Literal(" BETWEEN "u8);
         sink.Value<T, TConverter>(_low);
-        sink.Text(" AND "u8);
+        sink.Literal(" AND "u8);
         sink.Value<T, TConverter>(_high);
     }
 }

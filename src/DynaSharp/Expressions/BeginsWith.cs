@@ -29,9 +29,9 @@ public readonly struct BeginsWith : ICondition
     /// <inheritdoc/>
     public void Render(ref ExpressionSink sink)
     {
-        sink.Text("begins_with("u8);
+        sink.Literal("begins_with("u8);
         sink.Path(_path);
-        sink.Text(", "u8);
+        sink.Literal(", "u8);
         if (_prefix is null)
         {
             sink.Value<ReadOnlyMemory<byte>, ReadOnlyMemoryConverter>(_binaryPrefix);
@@ -41,6 +41,6 @@ public readonly struct BeginsWith : ICondition
             sink.Value<string, StringConverter>(_prefix);
         }
 
-        sink.Text(")"u8);
+        sink.Literal(")"u8);
     }
 }

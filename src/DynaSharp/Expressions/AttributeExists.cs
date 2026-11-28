@@ -22,8 +22,8 @@ public readonly struct AttributeExists : ICondition
     /// <inheritdoc/>
     public void Render(ref ExpressionSink sink)
     {
-        sink.Text(_exists ? "attribute_exists("u8 : "attribute_not_exists("u8);
+        sink.Literal(_exists ? "attribute_exists("u8 : "attribute_not_exists("u8);
         sink.Path(_path);
-        sink.Text(")"u8);
+        sink.Literal(")"u8);
     }
 }
