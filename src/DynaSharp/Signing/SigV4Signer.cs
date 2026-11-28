@@ -91,7 +91,7 @@ internal sealed class SigV4Signer
     /// A name with non-ASCII characters goes out in punycode (<c>xn--bcher-kva.example</c>), whereas <see cref="Uri.Authority"/> keeps the Unicode form, so the signature would not match. An IPv6 address keeps its brackets.
     /// </summary>
     /// <param name="endpoint">An absolute endpoint.</param>
-    /// <returns>The host and the port to pass to <see cref="Sign"/> and <see cref="SignForm"/>.</returns>
+    /// <returns>The host and the port to pass to <see cref="SignForm"/>, and as UTF-8 to <see cref="Sign"/>.</returns>
     internal static string GetAuthority(Uri endpoint)
     {
         // IdnHost has no brackets around an IPv6 address, Host has.
@@ -108,8 +108,8 @@ internal sealed class SigV4Signer
     /// <param name="request">A request that has not been signed: the headers are added, not replaced.</param>
     /// <param name="authority">
     /// The host plus the port when it is not the default one, which is what <see cref="HttpClient"/> sends as <c>Host</c> header,
-    /// as <see cref="GetAuthority"/> returns it. This matters for DynamoDB Local (<c>http://localhost:8000</c>). The caller keeps
-    /// it, because <see cref="GetAuthority"/> builds a new string on every call.
+    /// as <see cref="GetAuthority"/> returns it, in UTF-8. This matters for DynamoDB Local (<c>http://localhost:8000</c>). The caller
+    /// keeps it, so that it is built and encoded once.
     /// </param>
     /// <param name="target">The value of the <c>X-Amz-Target</c> header of the request.</param>
     /// <param name="payloadSha256">
@@ -118,7 +118,7 @@ internal sealed class SigV4Signer
     /// <param name="credentials">The credentials to sign with.</param>
     /// <param name="utcNow">The signing time. Any offset is converted to UTC.</param>
     /// <exception cref="ArgumentException"><paramref name="payloadSha256"/> is not 32 bytes long.</exception>
-    internal void Sign(HttpRequestMessage request, string authority, string target, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials, DateTimeOffset utcNow) =>
+    internal void Sign(HttpRequestMessage request, ReadOnlySpan<byte> authority, string target, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials, DateTimeOffset utcNow) =>
         SignCore(request, authority, target, payloadSha256, credentials, utcNow);
 
     /// <summary>
@@ -133,13 +133,13 @@ internal sealed class SigV4Signer
     /// <param name="utcNow">The signing time.</param>
     /// <exception cref="ArgumentException"><paramref name="payloadSha256"/> is not 32 bytes long.</exception>
     internal void SignForm(HttpRequestMessage request, string authority, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials, DateTimeOffset utcNow) =>
-        SignCore(request, authority, null, payloadSha256, credentials, utcNow);
+        SignCore(request, Encoding.UTF8.GetBytes(authority), null, payloadSha256, credentials, utcNow);
 
     private static void WriteCanonicalRequest(
         ref Utf8Writer writer,
-        string host,
+        ReadOnlySpan<byte> host,
         ReadOnlySpan<byte> amzDate,
-        string? token,
+        byte[]? token,
         string? target,
         ReadOnlySpan<byte> signedHeaders,
         ReadOnlySpan<byte> payloadSha256)
@@ -167,7 +167,7 @@ internal sealed class SigV4Signer
     }
 
     // A request without a target is a form of the Query protocol.
-    private void SignCore(HttpRequestMessage request, string authority, string? target, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials, DateTimeOffset utcNow)
+    private void SignCore(HttpRequestMessage request, ReadOnlySpan<byte> authority, string? target, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials, DateTimeOffset utcNow)
     {
         // The one check that stays: a hash of another length would be written past the size the buffer was computed for.
         if (payloadSha256.Length != Sha256Length)
@@ -204,11 +204,11 @@ internal sealed class SigV4Signer
         return _cachedTime = new CachedSigningTime(second, amzDate.ToArray());
     }
 
-    private string CreateAuthorization(string host, string? target, ReadOnlySpan<byte> amzDate, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials)
+    private string CreateAuthorization(ReadOnlySpan<byte> host, string? target, ReadOnlySpan<byte> amzDate, ReadOnlySpan<byte> payloadSha256, AwsCredentials credentials)
     {
-        var token = credentials.SessionToken;
         var dateStamp = amzDate[..DateStampLength];
         var signingKey = GetSigningKey(credentials, dateStamp);
+        var token = signingKey.SessionToken;
         var signedHeaders = (target, token) switch
         {
             (null, null) => FormSignedHeaders,
@@ -220,10 +220,10 @@ internal sealed class SigV4Signer
         // The canonical request, the string to sign and the Authorization value are written one after the other
         // into a single buffer, which is sized exactly.
         var canonicalRequestLength = (target is null ? FormCanonicalRequestStart.Length : CanonicalRequestStart.Length)
-            + Encoding.UTF8.GetByteCount(host)
+            + host.Length
             + "\nx-amz-date:"u8.Length
             + AmzDateLength
-            + (token is null ? 0 : "\nx-amz-security-token:"u8.Length + Encoding.UTF8.GetByteCount(token))
+            + (token is null ? 0 : "\nx-amz-security-token:"u8.Length + token.Length)
             + (target is null ? 0 : "\nx-amz-target:"u8.Length + Encoding.UTF8.GetByteCount(target))
             + "\n\n"u8.Length
             + signedHeaders.Length
@@ -239,7 +239,7 @@ internal sealed class SigV4Signer
             + HexSha256Length;
         var authorizationLength = Algorithm.Length
             + " Credential="u8.Length
-            + Encoding.UTF8.GetByteCount(credentials.AccessKeyId)
+            + signingKey.AccessKeyId.Length
             + "/"u8.Length
             + DateStampLength
             + _scopeSuffix.Length
@@ -263,8 +263,8 @@ internal sealed class SigV4Signer
             WriteStringToSign(ref writer, amzDate, dateStamp, hash);
 
             // The hash buffer is reused for the signature, the string to sign has been consumed by then.
-            HMACSHA256.HashData(signingKey, writer.TakeWritten(), hash);
-            WriteAuthorization(ref writer, credentials.AccessKeyId, dateStamp, signedHeaders, hash);
+            HMACSHA256.HashData(signingKey.Key, writer.TakeWritten(), hash);
+            WriteAuthorization(ref writer, signingKey.AccessKeyId, dateStamp, signedHeaders, hash);
             return Encoding.UTF8.GetString(writer.TakeWritten());
         }
         finally
@@ -288,7 +288,7 @@ internal sealed class SigV4Signer
         writer.WriteHex(canonicalRequestHash);
     }
 
-    private void WriteAuthorization(ref Utf8Writer writer, string accessKeyId, ReadOnlySpan<byte> dateStamp, ReadOnlySpan<byte> signedHeaders, ReadOnlySpan<byte> signature)
+    private void WriteAuthorization(ref Utf8Writer writer, ReadOnlySpan<byte> accessKeyId, ReadOnlySpan<byte> dateStamp, ReadOnlySpan<byte> signedHeaders, ReadOnlySpan<byte> signature)
     {
         writer.Write(Algorithm);
         writer.Write(" Credential="u8);
@@ -302,19 +302,18 @@ internal sealed class SigV4Signer
         writer.WriteHex(signature);
     }
 
-    private byte[] GetSigningKey(AwsCredentials credentials, ReadOnlySpan<byte> dateStamp)
+    private CachedSigningKey GetSigningKey(AwsCredentials credentials, ReadOnlySpan<byte> dateStamp)
     {
         var cached = _cachedKey;
         if (cached is not null
             && ReferenceEquals(cached.Credentials, credentials)
             && dateStamp.SequenceEqual(cached.DateStamp))
         {
-            return cached.Key;
+            return cached;
         }
 
         var key = DeriveSigningKey(credentials.SecretAccessKey, dateStamp);
-        _cachedKey = new CachedSigningKey(credentials, dateStamp.ToArray(), key);
-        return key;
+        return _cachedKey = new CachedSigningKey(credentials, dateStamp.ToArray(), key);
     }
 
     private byte[] DeriveSigningKey(string secretAccessKey, ReadOnlySpan<byte> dateStamp)
@@ -383,6 +382,7 @@ internal sealed class SigV4Signer
         public string Text { get; } = Encoding.ASCII.GetString(utf8);
     }
 
+    // The key with the UTF-8 forms of the access key ID and the session token, which every request of the same credentials writes.
     private sealed class CachedSigningKey(AwsCredentials credentials, byte[] dateStamp, byte[] key)
     {
         public AwsCredentials Credentials { get; } = credentials;
@@ -390,5 +390,9 @@ internal sealed class SigV4Signer
         public byte[] DateStamp { get; } = dateStamp;
 
         public byte[] Key { get; } = key;
+
+        public byte[] AccessKeyId { get; } = Encoding.UTF8.GetBytes(credentials.AccessKeyId);
+
+        public byte[]? SessionToken { get; } = credentials.SessionToken is { } token ? Encoding.UTF8.GetBytes(token) : null;
     }
 }
