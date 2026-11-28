@@ -47,8 +47,8 @@ internal sealed class ExpressionAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ExpressionHandler) is { } handler)
             {
-                var models = new ModelCatalog(start.Compilation);
-                var attributes = new AttributeCatalog(models);
+                var models = ModelCatalog.For(start.Compilation);
+                var attributes = AttributeCatalog.For(start.Compilation);
                 start.RegisterOperationAction(operation => Analyze(operation, handler, models, attributes), OperationKind.InterpolatedStringHandlerCreation);
                 start.RegisterOperationAction(operation => AnalyzeBeginsWith(operation, models), OperationKind.Invocation);
             }

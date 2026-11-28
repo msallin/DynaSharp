@@ -47,7 +47,7 @@ internal sealed class IndexKeyInputsAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ExpressionHandler) is not null)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 start.RegisterOperationAction(operation => Analyze(operation, models), OperationKind.Invocation);
             }
         });

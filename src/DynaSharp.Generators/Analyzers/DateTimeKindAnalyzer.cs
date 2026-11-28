@@ -46,7 +46,7 @@ internal sealed class DateTimeKindAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ExpressionHandler) is not null)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 var kind = start.Compilation.GetSpecialType(SpecialType.System_DateTime).ContainingAssembly.GetTypeByMetadataName(KindType);
                 start.RegisterOperationAction(operation => Analyze(operation, models, kind), OperationKind.ObjectCreation);
             }

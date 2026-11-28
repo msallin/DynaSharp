@@ -31,7 +31,7 @@ internal sealed class PathAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ExpressionHandler) is not null)
             {
-                var catalog = new AttributeCatalog(new ModelCatalog(start.Compilation));
+                var catalog = AttributeCatalog.For(start.Compilation);
                 start.RegisterOperationAction(operation => Analyze(operation, catalog), OperationKind.Argument);
             }
         });

@@ -34,7 +34,7 @@ internal sealed class VersionClauseAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ExpressionHandler) is not null)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 start.RegisterSyntaxNodeAction(context => Analyze(context, models), SyntaxKind.InvocationExpression);
             }
         });

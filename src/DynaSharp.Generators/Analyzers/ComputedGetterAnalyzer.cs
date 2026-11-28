@@ -30,7 +30,7 @@ internal sealed class ComputedGetterAnalyzer : DiagnosticAnalyzer
         {
             if (start.Compilation.GetTypeByMetadataName(WellKnownNames.ComputedFromAttribute) is not null)
             {
-                var models = new ModelCatalog(start.Compilation);
+                var models = ModelCatalog.For(start.Compilation);
                 start.RegisterOperationBlockAction(block => Analyze(block, models));
             }
         });

@@ -1,13 +1,27 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 
 namespace DynaSharp.Generators;
 
 /// <summary>The attributes of the mapped types one compilation uses, each worked out once, for what DYNA213 asks of a name: a path argument, and a bare name in the text of an expression.</summary>
-/// <param name="models">The models of the compilation.</param>
-internal sealed class AttributeCatalog(ModelCatalog models)
+internal sealed class AttributeCatalog
 {
+    private static readonly ConditionalWeakTable<Compilation, AttributeCatalog> Catalogs = new();
+
+    private readonly ModelCatalog _models;
+
     private readonly ConcurrentDictionary<INamedTypeSymbol, HashSet<string>?> _names = new(SymbolEqualityComparer.Default);
+
+    private AttributeCatalog(ModelCatalog models)
+    {
+        _models = models;
+    }
+
+    /// <summary>The catalog of a compilation, which every analyzer of it shares.</summary>
+    /// <param name="compilation">The compilation.</param>
+    /// <returns>The catalog.</returns>
+    public static AttributeCatalog For(Compilation compilation) => Catalogs.GetValue(compilation, static key => new AttributeCatalog(ModelCatalog.For(key)));
 
     /// <summary>The mapped type of a command that has no attribute of this name.</summary>
     /// <remarks>
@@ -63,5 +77,5 @@ internal sealed class AttributeCatalog(ModelCatalog models)
 
     private HashSet<string>? NamesOf(INamedTypeSymbol type) => _names.GetOrAdd(type, Read);
 
-    private HashSet<string>? Read(INamedTypeSymbol type) => models.ModelOf(type) is { } model ? NamesIn(model) : null;
+    private HashSet<string>? Read(INamedTypeSymbol type) => _models.ModelOf(type) is { } model ? NamesIn(model) : null;
 }
