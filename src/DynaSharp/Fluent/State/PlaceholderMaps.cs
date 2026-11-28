@@ -107,12 +107,13 @@ internal struct PlaceholderMaps
     /// </summary>
     /// <param name="text">The expression text.</param>
     /// <param name="name">The attribute name.</param>
-    public void AppendName(PooledByteBuffer text, ReadOnlySpan<char> name)
+    /// <returns>The number of its placeholder.</returns>
+    public int AppendName(PooledByteBuffer text, ReadOnlySpan<char> name)
     {
         var mark = _names.WrittenCount;
         var start = StartName();
         WireJson.AppendEncoded(_names, name);
-        EndName(text, mark, start);
+        return EndName(text, mark, start);
     }
 
     /// <summary>Writes a name that is encoded for a JSON string already as a placeholder, such as a name of a key in a request.</summary>
@@ -287,7 +288,7 @@ internal struct PlaceholderMaps
         return names.WrittenCount;
     }
 
-    private void EndName(PooledByteBuffer text, int mark, int start)
+    private int EndName(PooledByteBuffer text, int mark, int start)
     {
         var names = _names;
         var written = names.WrittenSpan;
@@ -305,6 +306,7 @@ internal struct PlaceholderMaps
 
         text.Append("#n"u8);
         text.AppendNumber(index);
+        return index;
     }
 
     // ,":v3":{"S":"open"}
