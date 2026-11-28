@@ -178,12 +178,6 @@ internal sealed class CommandState
     public string? ReturnPath { get; set; }
 
     /// <summary>
-    /// Gets the projection with its names in place of the placeholders, for the span of a read, see <see cref="ProjectionList.Resolve"/>. A read that goes on for pages
-    /// has the same projection on each, so it is written once.
-    /// </summary>
-    public string? ResolvedProjection => _resolvedProjection ??= Expressions.Projection.Resolve();
-
-    /// <summary>
     /// Gets or sets the capacity of the response, for the span and the metric. It stays here, not in the result, because the result of a
     /// command that returns one attribute is that attribute.
     /// </summary>
@@ -592,6 +586,13 @@ internal sealed class CommandState
         ItemKeys = null;
         _core.Commands.Return(this);
     }
+
+    /// <summary>
+    /// Writes the projection with its names in place of the placeholders, for the span of a read, see <see cref="ProjectionList.Resolve"/>. A read that goes on for pages
+    /// has the same projection on each, so it is written once.
+    /// </summary>
+    /// <returns>The paths, or <see langword="null"/> if there is no projection.</returns>
+    public string? ResolveProjection() => _resolvedProjection ??= Expressions.Projection.Resolve();
 
     /// <summary>Lets the write go out without looking at the version, which it still advances, see <see cref="WriteState.IgnoreVersion"/>.</summary>
     /// <param name="isUpdate">Whether the write is an update, which advances the version in its expressions.</param>

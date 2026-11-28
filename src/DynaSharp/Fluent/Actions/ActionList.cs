@@ -170,7 +170,7 @@ internal sealed class ActionList
     public string[] TableNames()
     {
         // The tables are distinct already, so what is left is which of them the actions of this request use.
-        Span<bool> used = TableCount <= MaxStackTables ? stackalloc bool[MaxStackTables] : new bool[TableCount];
+        var used = TableCount <= MaxStackTables ? stackalloc bool[MaxStackTables] : new bool[TableCount];
         var count = 0;
         for (var i = First; i < End; i++)
         {

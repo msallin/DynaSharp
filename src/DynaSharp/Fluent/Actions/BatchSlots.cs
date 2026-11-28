@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using DynaSharp.Mapping;
 using DynaSharp.Operations;
@@ -14,13 +15,14 @@ namespace DynaSharp.Fluent;
 /// An item that answers a slot is kept as a copy of its JSON and read when the slot is read, so a type that does not fit fails there, as in a transaction. What a response
 /// matched waits until the whole response is read, so a response that fails halfway leaves the slots as they were, as it leaves the items.
 /// </remarks>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The buffer holds the form of one number at a time, a small array that goes with the slots of the batch.")]
 internal sealed class BatchSlots
 {
     private readonly List<Entry> _entries = [];
     private readonly Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> _byKey = new Dictionary<string, int>(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly PooledByteBuffer _number = new(ArrayPool<byte>.Shared, firstRentLength: 64);
-    private char[] _key = new char[64];
     private readonly List<(int Slot, Range Json)> _pending = [];
+    private char[] _key = new char[64];
 
     /// <summary>Reads the item of a slot.</summary>
     /// <typeparam name="T">How the item is read.</typeparam>

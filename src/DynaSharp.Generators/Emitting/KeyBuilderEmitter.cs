@@ -213,6 +213,7 @@ internal sealed class KeyBuilderEmitter(IndentedCode code, KeyModel key, KeyTemp
         {
             EmitText("UpperBound", Signature(bound), $"{Buffer} + {UpperBoundLength}", [.. lines, $"{Local}.WriteUpperBound();"]);
         }
+
         code.Blank();
         var fields = bound.Count == 0 ? string.Empty : $" Its arguments fill the fields through <c>{bound[bound.Count - 1].Property}</c>, each as the template formats it, so a value keeps only what its format holds.";
         code.Line($"/// <summary>The condition <c>begins_with</c> on the same prefix.{fields}</summary>");

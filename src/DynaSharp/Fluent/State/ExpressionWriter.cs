@@ -493,6 +493,12 @@ internal sealed class ExpressionWriter
         return text.EndsWith(")"u8);
     }
 
+    private static void AppendPlaceholder(PooledByteBuffer text, int placeholder)
+    {
+        text.Append("#n"u8);
+        text.AppendNumber(placeholder);
+    }
+
     private void WriteClause(PooledByteBuffer body, ReadOnlySpan<byte> member, Clause clause)
     {
         var text = this[clause];
@@ -541,12 +547,6 @@ internal sealed class ExpressionWriter
 
         AppendPlaceholder(text, placeholder);
         return placeholder;
-    }
-
-    private static void AppendPlaceholder(PooledByteBuffer text, int placeholder)
-    {
-        text.Append("#n"u8);
-        text.AppendNumber(placeholder);
     }
 
     // The placeholder the name has, or -1 if it has none, goes out to the caller, which writes the name next.

@@ -48,6 +48,9 @@ internal struct PlaceholderMaps
         _valueSlices = new Slice[FirstSliceCapacity];
     }
 
+    /// <summary>Gets the number of bytes the names take in the map, which is at least the number of characters of any of them.</summary>
+    public readonly int NamesLength => _names.WrittenCount;
+
     /// <summary>Writes a document path as placeholders, reusing the placeholder of a name that occurred before.</summary>
     /// <remarks>
     /// <c>address.city</c> becomes <c>#n0.#n1</c>, <c>lines[2].sku</c> becomes <c>#n2[2].#n3</c>, <c>matrix[0][1]</c> becomes <c>#n4[0][1]</c>. <c>PathSyntax</c> of the analyzer is a copy of this.
@@ -171,9 +174,6 @@ internal struct PlaceholderMaps
     /// <param name="encoded">The name, encoded for a JSON string and without its quotes.</param>
     /// <returns>The number of its placeholder, or -1 if the name has none.</returns>
     public readonly int IndexOfName(ReadOnlySpan<byte> encoded) => Find(_nameSlices, _nameCount, _names.WrittenSpan, encoded);
-
-    /// <summary>Gets the number of bytes the names take in the map, which is at least the number of characters of any of them.</summary>
-    public readonly int NamesLength => _names.WrittenCount;
 
     /// <summary>Writes the name of a placeholder, unescaped.</summary>
     /// <param name="index">The number of the placeholder.</param>

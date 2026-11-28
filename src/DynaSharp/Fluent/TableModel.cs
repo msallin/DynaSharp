@@ -150,6 +150,23 @@ internal sealed class TableModel
         || (key.Type == AttributeType.String && key.AsString().Length == 0)
         || (key.Type == AttributeType.Binary && key.AsBinary().IsEmpty);
 
+    /// <summary>Encodes a name for a JSON string, without its quotes, as a placeholder map holds it.</summary>
+    /// <param name="text">The name.</param>
+    /// <returns>The UTF-8 bytes.</returns>
+    public static byte[] Encode(string text) => JsonEncodedText.Encode(text, WireJson.WriterOptions.Encoder).EncodedUtf8Bytes.ToArray();
+
+    /// <summary>Writes a string as an attribute value, as a placeholder map holds it: <c>{"S":"ORDER"}</c>.</summary>
+    /// <param name="text">The string.</param>
+    /// <returns>The UTF-8 bytes of the JSON.</returns>
+    public static byte[] StringValue(string text)
+    {
+        using var buffer = new PooledByteBuffer(64);
+        using var json = WireJson.CreateWriter(buffer);
+        StringConverter.Write(new DynamoDbWriter(json), text);
+        json.Flush();
+        return buffer.WrittenSpan.ToArray();
+    }
+
     /// <summary>Starts a command.</summary>
     /// <returns>The state of the command.</returns>
     public CommandState Begin()
@@ -284,23 +301,6 @@ internal sealed class TableModel
         }
 
         return [.. names];
-    }
-
-    /// <summary>Encodes a name for a JSON string, without its quotes, as a placeholder map holds it.</summary>
-    /// <param name="text">The name.</param>
-    /// <returns>The UTF-8 bytes.</returns>
-    public static byte[] Encode(string text) => JsonEncodedText.Encode(text, WireJson.WriterOptions.Encoder).EncodedUtf8Bytes.ToArray();
-
-    /// <summary>Writes a string as an attribute value, as a placeholder map holds it: <c>{"S":"ORDER"}</c>.</summary>
-    /// <param name="text">The string.</param>
-    /// <returns>The UTF-8 bytes of the JSON.</returns>
-    public static byte[] StringValue(string text)
-    {
-        using var buffer = new PooledByteBuffer(64);
-        using var json = WireJson.CreateWriter(buffer);
-        StringConverter.Write(new DynamoDbWriter(json), text);
-        json.Flush();
-        return buffer.WrittenSpan.ToArray();
     }
 
     // Everything beyond an empty key is left to DynamoDB.

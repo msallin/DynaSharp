@@ -1,6 +1,5 @@
 using DynaSharp.Expressions;
 using DynaSharp.Mapping;
-using DynaSharp.Serialization;
 
 namespace DynaSharp.Fluent;
 

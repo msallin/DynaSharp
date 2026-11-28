@@ -272,40 +272,6 @@ public readonly record struct ContinuationToken
         destination.Advance(tokenLength - 1);
     }
 
-    // The signer that checks the signature, or null for a token that needs none: one this process made, or a plain one on a client that does not sign.
-    private ContinuationTokenSigner? SignerFor(CommandState state)
-    {
-        var signer = state.Table.Core.Options.TokenSigner;
-        if (_form != TokenForm.Signed)
-        {
-            if (signer is not null && _form == TokenForm.PlainText)
-            {
-                throw new FormatException("This continuation token is not signed, and this client signs its tokens: it came from a client without TokenSigner, or it was made by hand. Start the read again.");
-            }
-
-            return null;
-        }
-
-        return signer ?? throw new FormatException("This continuation token is signed, and this client has no TokenSigner to check it with: it came from a client that signs, or from another service. Start the read again.");
-    }
-
-    // Decodes a signed token behind what the buffer holds and checks the signature over it and the binding of the read. The buffer then holds the version and the key behind
-    // what it held, and this returns their length.
-    private int DecodeSigned(PooledByteBuffer buffer, ContinuationTokenSigner signer, CommandState state, FanOutPlan? plan)
-    {
-        var start = buffer.WrittenCount;
-        var decoded = buffer.GetSpan(Base64Url.GetMaxDecodedLength(_text!.Length));
-        Base64Url.DecodeFromChars(_text, decoded, out _, out var written);
-        var tokenLength = written - ContinuationTokenSigner.SignatureLength;
-        Span<byte> signature = stackalloc byte[ContinuationTokenSigner.SignatureLength];
-        decoded[tokenLength..written].CopyTo(signature);
-        buffer.Advance(tokenLength);
-        WriteBinding(buffer, tokenLength - 1, state, plan);
-        var valid = signer.Verify(buffer.WrittenSpan[start..], signature);
-        buffer.Truncate(start + tokenLength);
-        return valid ? tokenLength : throw new FormatException(SignatureFailed);
-    }
-
     // What a signature holds besides the token: the length of the key, so that no bytes of the key can pass for the binding, and what makes a token one of its read. Each part
     // is JSON, which holds no zero byte, so a zero ends it.
     // [length of the key, 4 bytes]DynaSharp.ContinuationToken\0{"TableName":"Orders","IndexName":"ByStatus"\0#"pk" = :{"S":"a"} AND begins_with(#"sk", :{"S":"b"})\0[{"S":"p1"},{"S":"p2"}]
@@ -392,7 +358,7 @@ public readonly record struct ContinuationToken
             reader.ReadStartItem();
             return IsPlainMap(ref reader, json, empty: false) && !reader.Json.Read();
         }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        catch (JsonException)
         {
             return false;
         }
@@ -473,4 +439,38 @@ public readonly record struct ContinuationToken
     }
 
     private static bool IsPlainText(ref Utf8JsonReader json) => !json.ValueIsEscaped && Utf8.IsValid(json.ValueSpan);
+
+    // The signer that checks the signature, or null for a token that needs none: one this process made, or a plain one on a client that does not sign.
+    private ContinuationTokenSigner? SignerFor(CommandState state)
+    {
+        var signer = state.Table.Core.Options.TokenSigner;
+        if (_form != TokenForm.Signed)
+        {
+            if (signer is not null && _form == TokenForm.PlainText)
+            {
+                throw new FormatException("This continuation token is not signed, and this client signs its tokens: it came from a client without TokenSigner, or it was made by hand. Start the read again.");
+            }
+
+            return null;
+        }
+
+        return signer ?? throw new FormatException("This continuation token is signed, and this client has no TokenSigner to check it with: it came from a client that signs, or from another service. Start the read again.");
+    }
+
+    // Decodes a signed token behind what the buffer holds and checks the signature over it and the binding of the read. The buffer then holds the version and the key behind
+    // what it held, and this returns their length.
+    private int DecodeSigned(PooledByteBuffer buffer, ContinuationTokenSigner signer, CommandState state, FanOutPlan? plan)
+    {
+        var start = buffer.WrittenCount;
+        var decoded = buffer.GetSpan(Base64Url.GetMaxDecodedLength(_text!.Length));
+        Base64Url.DecodeFromChars(_text, decoded, out _, out var written);
+        var tokenLength = written - ContinuationTokenSigner.SignatureLength;
+        Span<byte> signature = stackalloc byte[ContinuationTokenSigner.SignatureLength];
+        decoded[tokenLength..written].CopyTo(signature);
+        buffer.Advance(tokenLength);
+        WriteBinding(buffer, tokenLength - 1, state, plan);
+        var valid = signer.Verify(buffer.WrittenSpan[start..], signature);
+        buffer.Truncate(start + tokenLength);
+        return valid ? tokenLength : throw new FormatException(SignatureFailed);
+    }
 }

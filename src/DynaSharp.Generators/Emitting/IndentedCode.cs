@@ -68,7 +68,7 @@ internal sealed class IndentedCode(StringBuilder text, int depth = 1)
         {
             Line($"case {CodeText.Number(length.Key)}:");
             Indent();
-            SwitchOnByte(span, length.ToList(), name, test);
+            SwitchOnByte(span, [.. length], name, test);
             Line("break;");
             Outdent();
         }
@@ -100,7 +100,7 @@ internal sealed class IndentedCode(StringBuilder text, int depth = 1)
         {
             Line($"case {ByteLiteral(part.Key)}:");
             Indent();
-            SwitchOnByte(span, part.ToList(), name, test);
+            SwitchOnByte(span, [.. part], name, test);
             Line("break;");
             Outdent();
         }
