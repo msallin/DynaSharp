@@ -281,19 +281,6 @@ public sealed class ExpressionParserTests
     }
 
     [Test]
-    public async Task ParseCondition_Expression_KeepsTheText()
-    {
-        // Arrange
-        const string Text = "attribute_exists(a)";
-
-        // Act
-        var condition = FakeExpressions.ParseCondition(Text, Scope());
-
-        // Assert
-        await Assert.That(condition.Text).IsEqualTo(Text);
-    }
-
-    [Test]
     public async Task ParseCondition_NamePlaceholders_ResolveToTheNames()
     {
         // Arrange (#n stands for a name with a dot, which is one attribute, not a path)
@@ -363,7 +350,7 @@ public sealed class ExpressionParserTests
         var update = FakeExpressions.ParseUpdate(expression, scope);
 
         // Assert
-        await Assert.That(update.Text).IsEqualTo(expression);
+        await Assert.That(update.Actions).IsNotEmpty();
     }
 
     [Test]
@@ -411,7 +398,7 @@ public sealed class ExpressionParserTests
         var projection = FakeExpressions.ParseProjection("a.b[2], #d , c[0][1]", scope);
 
         // Assert
-        await Assert.That((projection.Text, string.Join(' ', projection.Paths))).IsEqualTo(("a.b[2], #d , c[0][1]", "[a, b, [2]] [data] [c, [0], [1]]"));
+        await Assert.That(string.Join(' ', projection.Paths)).IsEqualTo("[a, b, [2]] [data] [c, [0], [1]]");
     }
 
     [Test]

@@ -1,13 +1,9 @@
 namespace DynaSharp.Testing.Fake;
 
 /// <summary>A parsed <c>UpdateExpression</c>.</summary>
-/// <param name="text">The expression as the request has it.</param>
 /// <param name="actions">The actions, in the order of the expression.</param>
-internal sealed class ParsedUpdate(string text, IReadOnlyList<UpdateAction> actions)
+internal sealed class ParsedUpdate(IReadOnlyList<UpdateAction> actions)
 {
-    /// <summary>Gets the expression as the request has it.</summary>
-    public string Text { get; } = text;
-
     /// <summary>Gets the actions, in the order of the expression.</summary>
     public IReadOnlyList<UpdateAction> Actions { get; } = actions;
 

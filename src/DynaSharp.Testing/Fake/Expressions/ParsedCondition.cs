@@ -1,13 +1,9 @@
 namespace DynaSharp.Testing.Fake;
 
 /// <summary>A parsed <c>ConditionExpression</c> or <c>FilterExpression</c>.</summary>
-/// <param name="text">The expression as the request has it.</param>
 /// <param name="root">The tree of the condition.</param>
-internal sealed class ParsedCondition(string text, ConditionNode root)
+internal sealed class ParsedCondition(ConditionNode root)
 {
-    /// <summary>Gets the expression as the request has it.</summary>
-    public string Text { get; } = text;
-
     /// <summary>Gets the tree of the condition.</summary>
     public ConditionNode Root { get; } = root;
 

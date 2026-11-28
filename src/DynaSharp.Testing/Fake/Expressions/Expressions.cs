@@ -32,14 +32,14 @@ internal static class Expressions
     /// <returns>The condition.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c> for an expression DynamoDB rejects.</exception>
     public static ParsedCondition ParseCondition(string text, PlaceholderScope scope, string member = ConditionExpression) =>
-        new(text, ExpressionParser.ParseCondition(text, member, scope));
+        new(ExpressionParser.ParseCondition(text, member, scope));
 
     /// <summary>Parses an <c>UpdateExpression</c>.</summary>
     /// <param name="text">The expression.</param>
     /// <param name="scope">The placeholders of the request.</param>
     /// <returns>The update.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c> for an expression DynamoDB rejects.</exception>
-    public static ParsedUpdate ParseUpdate(string text, PlaceholderScope scope) => new(text, ExpressionParser.ParseUpdate(text, scope));
+    public static ParsedUpdate ParseUpdate(string text, PlaceholderScope scope) => new(ExpressionParser.ParseUpdate(text, scope));
 
     /// <summary>Parses a <c>KeyConditionExpression</c> against the key it queries.</summary>
     /// <param name="text">The expression.</param>
@@ -55,5 +55,5 @@ internal static class Expressions
     /// <param name="scope">The placeholders of the request.</param>
     /// <returns>The projection.</returns>
     /// <exception cref="FakeError">A <c>ValidationException</c> for an expression DynamoDB rejects.</exception>
-    public static ParsedProjection ParseProjection(string text, PlaceholderScope scope) => new(text, ExpressionParser.ParseProjection(text, scope));
+    public static ParsedProjection ParseProjection(string text, PlaceholderScope scope) => new(ExpressionParser.ParseProjection(text, scope));
 }
