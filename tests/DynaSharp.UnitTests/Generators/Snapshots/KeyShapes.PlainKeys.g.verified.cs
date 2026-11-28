@@ -29,7 +29,7 @@ partial record PlainKeys : __Map.IDynamoDbDiscriminated<global::KeyShapes.PlainK
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
                 new __Map.DynamoDbKeyTemplate("Code", "{Code}", false, new[] { new __Map.DynamoDbKeyInput("Code", "Code") }),
-                new __Map.DynamoDbKeyTemplate("bytagsk", "TAG#{Tag}", false, new[] { new __Map.DynamoDbKeyInput("Tag", "Tag") }, static __values => Keys.ByTagSk.Format((string)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("bytagsk", "TAG#{Tag}", false, new[] { new __Map.DynamoDbKeyInput("Tag", "Tag") }, static (writer, __values) => Keys.ByTagSk.Write(writer, __values[0].As<string>())),
             });
     }
 

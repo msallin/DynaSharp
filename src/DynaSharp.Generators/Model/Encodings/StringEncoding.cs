@@ -11,6 +11,8 @@ internal sealed record StringEncoding(bool IsRaw = false) : KeyEncoding(0)
 
     public override bool MirrorsAttribute => true;
 
+    public override bool ReturnsSameValue => true;
+
     // Raw or not, a value alone in a key is the string as it is.
     public override bool HasTextOf(string converter) => converter == CodeText.Serialization + "StringConverter";
 

@@ -317,6 +317,7 @@ Entity: EntityModel
           Encoding: GuidEncoding
             CanReject: False
             MirrorsAttribute: True
+            ReturnsSameValue: True
             FixedWidth: 36
             IsLossless: True
           InputCanBeAbsent: False
@@ -347,6 +348,7 @@ Entity: EntityModel
             CanReject: False
             IsBucket: False
             FixedWidth: 28
+            ReturnsSameValue: False
             MirrorsAttribute: False
           InputCanBeAbsent: False
         - LiteralSegment
@@ -358,6 +360,7 @@ Entity: EntityModel
           Encoding: GuidEncoding
             CanReject: False
             MirrorsAttribute: True
+            ReturnsSameValue: True
             FixedWidth: 36
             IsLossless: True
           InputCanBeAbsent: False
@@ -391,6 +394,7 @@ Entity: EntityModel
                   - Paid
                   - Shipped
                 MirrorsAttribute: True
+                ReturnsSameValue: True
                 FixedWidth: 0
                 IsLossless: True
                 CanReject: True
@@ -418,6 +422,7 @@ Entity: EntityModel
                 Type: null
                 FixedWidth: 14
                 IsLossless: True
+                ReturnsSameValue: False
                 CanReject: True
                 MirrorsAttribute: False
               InputCanBeAbsent: False
@@ -449,6 +454,7 @@ Entity: EntityModel
               Encoding: GuidEncoding
                 CanReject: False
                 MirrorsAttribute: True
+                ReturnsSameValue: True
                 FixedWidth: 36
                 IsLossless: True
               InputCanBeAbsent: True
@@ -477,6 +483,7 @@ Entity: EntityModel
                 CanReject: False
                 IsBucket: False
                 FixedWidth: 28
+                ReturnsSameValue: False
                 MirrorsAttribute: False
               InputCanBeAbsent: True
           Delimiters: 

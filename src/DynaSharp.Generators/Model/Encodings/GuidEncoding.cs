@@ -7,6 +7,8 @@ internal sealed record GuidEncoding() : KeyEncoding(36)
 
     public override bool MirrorsAttribute => true;
 
+    public override bool ReturnsSameValue => true;
+
     public override bool HasTextOf(string converter) => converter == CodeText.Serialization + "GuidConverter";
 
     public override string WriteCall(string key, string value, string delimiters, string placeholder) => $"{key}.WriteGuid({value})";

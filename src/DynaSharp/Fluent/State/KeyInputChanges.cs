@@ -1,17 +1,16 @@
 using DynaSharp.Mapping;
-using DynaSharp.Serialization;
 
 namespace DynaSharp.Fluent;
 
 /// <summary>
 /// What an update did by handle to properties that feed keys, kept until its terminal, when it is known which inputs of a template came together. A value is
-/// held boxed, because the handles of one update have different types and the template wants them all at once. That cost falls on an update of a key input and on
-/// nothing else: no other command ever makes this object, and the object stays with its pooled state.
+/// held in a <see cref="KeyInputValue"/> of its type, because the handles of one update have different types and the template wants them all at once, and the holders go back to <see cref="Values"/>
+/// for the next update. No other command ever makes this object, and the object stays with its pooled state.
 /// </summary>
 /// <remarks>
-/// An input of the table key is not a change: the update was given that key, so its value is known, and an index key that repeats it can follow without a read. Nothing is kept for that while
-/// the update is built. Here, and only for an update that writes such an index key or asks to store the inputs, the key is read back from the request, or asked of a generated key the state holds when the
-/// text cannot give the value back, see <see cref="DynamoDbKeyTemplate.LosesValues"/>.
+/// An input of the table key is not a change: the update was given that key, so its value is known, and an index key that repeats it can follow without a read. Here, and only for an update that writes
+/// such an index key or asks to store the inputs, the value is asked of the generated key the state holds, see <see cref="IKey.InputOf"/>, and what that key does not give is read from the text of the key in
+/// the request, see <see cref="DynamoDbKeyTemplate.Parse"/>.
 /// </remarks>
 internal sealed class KeyInputChanges
 {
@@ -19,10 +18,19 @@ internal sealed class KeyInputChanges
 
     private readonly List<Change> _changes = [];
 
-    private object?[] _values = new object?[4];
+    // The values of the inputs of an input of the table key, each asked once per update, and the templates of the table key, each read once from the key in the request.
+    private readonly List<KeyValue> _keyValues = [];
 
-    // The key as the request holds it, read when the first input of it is asked for.
-    private Item? _key;
+    private readonly List<ParsedKey> _parsedKeys = [];
+
+    private KeyInputValue[] _values = new KeyInputValue[4];
+
+    private KeyInputValue?[] _parsed = [];
+
+    private int _parsedCount;
+
+    /// <summary>Gets what holds the values of the update.</summary>
+    public KeyInputValues Values { get; } = new();
 
     /// <summary>Gets the number of changes.</summary>
     public int Count => _changes.Count;
@@ -31,14 +39,18 @@ internal sealed class KeyInputChanges
     /// <param name="attributeName">The attribute of the input.</param>
     /// <param name="kind">What the update does to it.</param>
     /// <param name="value">The value it sets, for <see cref="KeyInputChange.Set"/>.</param>
-    public void Add(string attributeName, KeyInputChange kind, object? value = null) => _changes.Add(new Change(attributeName, kind, value));
+    public void Add(string attributeName, KeyInputChange kind, KeyInputValue? value = null) => _changes.Add(new Change(attributeName, kind, value));
 
     /// <summary>Empties the list for the next update.</summary>
     public void Clear()
     {
         _changes.Clear();
         Array.Clear(_values);
-        _key = null;
+        _keyValues.Clear();
+        _parsedKeys.Clear();
+        Array.Clear(_parsed);
+        _parsedCount = 0;
+        Values.Release();
     }
 
     /// <summary>
@@ -60,7 +72,7 @@ internal sealed class KeyInputChanges
 
         foreach (var template in writes.Templates)
         {
-            if (template.Format is { } format)
+            if (template.Write is { } write)
             {
                 if (LeavesEveryIndex(template, writes))
                 {
@@ -68,7 +80,7 @@ internal sealed class KeyInputChanges
                 }
                 else if (Touches(template) || FollowsSibling(template, state, writes))
                 {
-                    state.Expressions.SetAttribute<string, StringConverter>(template.AttributeName, Derive(template, format, state, writes));
+                    Derive(template, write, state, writes);
                 }
             }
         }
@@ -97,7 +109,7 @@ internal sealed class KeyInputChanges
     {
         foreach (var input in writes.StoredTableInputs)
         {
-            state.Expressions.SetMissingAttribute<AttributeValue, AttributeValueConverter>(input.AttributeName!, input.ToAttributeValue!(ValueToStore(input, state, writes)));
+            state.Expressions.SetMissingAttribute(input.AttributeName!, input.Write!, ValueToStore(input, state, writes));
         }
 
         Clear();
@@ -284,12 +296,12 @@ internal sealed class KeyInputChanges
         return TemplateOf(attributeName, writes) is { } template && !LacksValue(template, state, writes);
     }
 
-    private string Derive(DynamoDbKeyTemplate template, Func<object?[], string> format, CommandState state, EntityWrites writes)
+    private void Derive(DynamoDbKeyTemplate template, KeyValueWriter write, CommandState state, EntityWrites writes)
     {
         var inputs = template.Inputs;
         if (inputs.Count > _values.Length)
         {
-            _values = new object?[inputs.Count];
+            _values = new KeyInputValue[inputs.Count];
         }
 
         for (var i = 0; i < inputs.Count; i++)
@@ -297,7 +309,7 @@ internal sealed class KeyInputChanges
             _values[i] = ValueOf(inputs[i], state, writes) ?? throw Stale(template, state, writes);
         }
 
-        return format(_values);
+        state.Expressions.SetAttribute(template.AttributeName, write, _values.AsSpan(0, inputs.Count));
     }
 
     private InvalidOperationException Stale(DynamoDbKeyTemplate template, CommandState state, EntityWrites writes)
@@ -326,7 +338,7 @@ internal sealed class KeyInputChanges
     }
 
     // Null is no value of an input, because a key takes none and a set to null is a removal.
-    private object? ValueOf(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
+    private KeyInputValue? ValueOf(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
     {
         var change = Find(input);
         if (change.Kind == KeyInputChange.Set)
@@ -337,20 +349,32 @@ internal sealed class KeyInputChanges
         return change.Kind == KeyInputChange.None && writes.IsTableKeyInput(input) ? ValueInKey(input, state, writes) : null;
     }
 
-    private object? ValueInKey(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
+    private KeyInputValue? ValueInKey(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
     {
-        if (state.Write.HeldKey?.ValueOf(input.PropertyName) is { } held)
+        foreach (var known in _keyValues)
         {
-            return held;
+            if (known.PropertyName == input.PropertyName)
+            {
+                return known.Value;
+            }
         }
 
-        _key ??= state.ReadKey();
+        var value = HeldValue(input, state) ?? ParsedValue(input, state, writes);
+        _keyValues.Add(new KeyValue(input.PropertyName, value));
+        return value;
+    }
+
+    // Only an input of a key of the table is asked for, and an entity with such a key holds its key, see EntityWrites.HoldsKey.
+    private KeyInputValue? HeldValue(DynamoDbKeyInput input, CommandState state) => state.Write.HeldKey!.InputOf(input.PropertyName, Values);
+
+    private KeyInputValue? ParsedValue(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
+    {
         foreach (var template in writes.Templates)
         {
             if (template.Parse is { } parse
                 && PositionOf(template, input) is >= 0 and var position
-                && _key.TryGetValue(template.AttributeName, out var key)
-                && parse(key)?[position] is { } value)
+                && TryParse(template, parse, state, writes, out var start)
+                && _parsed[start + position] is { } value)
             {
                 return value;
             }
@@ -360,25 +384,26 @@ internal sealed class KeyInputChanges
     }
 
     // A value that a template cuts off is good enough for an index key of the same format, and for an attribute it would be a lie.
-    private object ValueToStore(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
+    private KeyInputValue ValueToStore(DynamoDbKeyInput input, CommandState state, EntityWrites writes)
     {
-        if (state.Write.HeldKey?.ValueOf(input.PropertyName) is { } held)
+        if (HeldValue(input, state) is { } held)
         {
             return held;
         }
 
-        _key ??= state.ReadKey();
         DynamoDbKeyTemplate? cutBy = null;
         foreach (var template in writes.Templates)
         {
             if (template.Parse is { } parse && PositionOf(template, input) is >= 0 and var position)
             {
-                var values = (_key.TryGetValue(template.AttributeName, out var key) ? parse(key) : null)
-                    ?? throw new InvalidOperationException($"The key does not fit the key template {template.Text} of {writes.EntityName}, so StoreKeyInputs cannot read its inputs.");
+                if (!TryParse(template, parse, state, writes, out var start))
+                {
+                    throw new InvalidOperationException($"The key does not fit the key template {template.Text} of {writes.EntityName}, so StoreKeyInputs cannot read its inputs.");
+                }
 
                 if (!template.Inputs[position].IsCutOff)
                 {
-                    return values[position]!;
+                    return _parsed[start + position]!;
                 }
 
                 cutBy = template;
@@ -386,6 +411,32 @@ internal sealed class KeyInputChanges
         }
 
         throw new InvalidOperationException($"StoreKeyInputs cannot restore {input.PropertyName} from the text of the key template {cutBy!.Text}, which cuts it off. Pass a generated key (Keys.Of), or put the entity.");
+    }
+
+    // Each template reads the key once per update, into its own run of _parsed.
+    private bool TryParse(DynamoDbKeyTemplate template, KeyParser parse, CommandState state, EntityWrites writes, out int start)
+    {
+        foreach (var parsed in _parsedKeys)
+        {
+            if (ReferenceEquals(parsed.Template, template))
+            {
+                start = parsed.Start;
+                return parsed.Fits;
+            }
+        }
+
+        if (_parsed.Length < writes.ParsedLength)
+        {
+            _parsed = new KeyInputValue?[writes.ParsedLength];
+        }
+
+        start = _parsedCount;
+        var count = template.Inputs.Count;
+
+        var fits = parse(state.KeyReader(), Values, _parsed.AsSpan(start, count));
+        _parsedCount += count;
+        _parsedKeys.Add(new ParsedKey(template, start, fits));
+        return fits;
     }
 
     private bool Touches(DynamoDbKeyTemplate template)
@@ -458,5 +509,9 @@ internal sealed class KeyInputChanges
         return null;
     }
 
-    private readonly record struct Change(string AttributeName, KeyInputChange Kind, object? Value);
+    private readonly record struct Change(string AttributeName, KeyInputChange Kind, KeyInputValue? Value);
+
+    private readonly record struct KeyValue(string PropertyName, KeyInputValue? Value);
+
+    private readonly record struct ParsedKey(DynamoDbKeyTemplate Template, int Start, bool Fits);
 }

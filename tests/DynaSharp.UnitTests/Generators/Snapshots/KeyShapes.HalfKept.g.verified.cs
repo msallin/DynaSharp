@@ -26,7 +26,7 @@ partial record HalfKept : __Map.IDynamoDbDiscriminated<global::KeyShapes.HalfKep
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "KEPT#{Name}#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Name", "Name", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)), new __Map.DynamoDbKeyInput("Id", null) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Name, __parts.Id } : null },
+                new __Map.DynamoDbKeyTemplate("pk", "KEPT#{Name}#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Name", "Name", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())), new __Map.DynamoDbKeyInput("Id", null) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Name); __parsed[1] = __values.Of(__parts.Id); return true; } },
             });
     }
 
@@ -191,6 +191,17 @@ partial record HalfKept : __Map.IDynamoDbDiscriminated<global::KeyShapes.HalfKep
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0, _1);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Name")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

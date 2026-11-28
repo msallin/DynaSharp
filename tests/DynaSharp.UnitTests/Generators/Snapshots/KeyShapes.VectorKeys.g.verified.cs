@@ -43,24 +43,24 @@ partial record VectorKeys : __Map.IDynamoDbDiscriminated<global::KeyShapes.Vecto
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "USER#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Id } : null },
-                new __Map.DynamoDbKeyTemplate("v02pk", "PROFILE", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.V02Pk.Format()),
-                new __Map.DynamoDbKeyTemplate("v03pk", "{Id}", false, new[] { new __Map.DynamoDbKeyInput("Id", "Id") }, static __values => Keys.V03Pk.Format((string)__values[0]!)) { CopyOf = "Id" },
-                new __Map.DynamoDbKeyTemplate("v04pk", "TENANT#{Tenant}#USER#{Id}", false, new[] { new __Map.DynamoDbKeyInput("Tenant", "Tenant"), new __Map.DynamoDbKeyInput("Id", "Id") }, static __values => Keys.V04Pk.Format((string)__values[0]!, (string)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v05pk", "COUNTRY#{Country}#CANTON#{Canton}", false, new[] { new __Map.DynamoDbKeyInput("Country", "Country"), new __Map.DynamoDbKeyInput("Canton", "Canton") }, static __values => Keys.V05Pk.Format((string)__values[0]!, (string)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v06pk", "ORDER#{CreatedAt}#{OrderId}", false, new[] { new __Map.DynamoDbKeyInput("CreatedAt", "CreatedAt"), new __Map.DynamoDbKeyInput("OrderId", "OrderId") }, static __values => Keys.V06Pk.Format((global::System.DateTimeOffset)__values[0]!, (global::System.Guid)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v07pk", "{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static __values => Keys.V07Pk.Format((decimal)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("v08pk", "TOTAL#{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static __values => Keys.V08Pk.Format((decimal)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("v09pk", "A-{X}#B", false, new[] { new __Map.DynamoDbKeyInput("X", "X") }, static __values => Keys.V09Pk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("v10pk", "v{X}", false, new[] { new __Map.DynamoDbKeyInput("X", "X") }, static __values => Keys.V10Pk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("v11pk", "N#{Number}", false, new[] { new __Map.DynamoDbKeyInput("Number", "Number") }, static __values => Keys.V11Pk.Format((long)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("v12pk", "N-{Number}", false, new[] { new __Map.DynamoDbKeyInput("Number", "Number") }, static __values => Keys.V12Pk.Format((long)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("v13pk", "SEQ#{Sequence:d6}#{Name}", false, new[] { new __Map.DynamoDbKeyInput("Sequence", "Sequence"), new __Map.DynamoDbKeyInput("Name", "Name") }, static __values => Keys.V13Pk.Format((long)__values[0]!, (string)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v14pk", "SEQ#{Sequence:d2}#{Name}", false, new[] { new __Map.DynamoDbKeyInput("Sequence", "Sequence"), new __Map.DynamoDbKeyInput("Name", "Name") }, static __values => Keys.V14Pk.Format((long)__values[0]!, (string)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v15pk", "{A}#{B}#{C}", false, new[] { new __Map.DynamoDbKeyInput("A", "A"), new __Map.DynamoDbKeyInput("B", "B"), new __Map.DynamoDbKeyInput("C", "C") }, static __values => Keys.V15Pk.Format((string)__values[0]!, (string)__values[1]!, (string)__values[2]!)),
-                new __Map.DynamoDbKeyTemplate("v16pk", "{A}#{B}", false, new[] { new __Map.DynamoDbKeyInput("A", "A"), new __Map.DynamoDbKeyInput("B", "B") }, static __values => Keys.V16Pk.Format((string)__values[0]!, (string)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v17pk", "L#{City}#{Name}", false, new[] { new __Map.DynamoDbKeyInput("City", "City"), new __Map.DynamoDbKeyInput("Name", "Name") }, static __values => Keys.V17Pk.Format((string)__values[0]!, (string)__values[1]!)),
-                new __Map.DynamoDbKeyTemplate("v18pk", "ORDER#{CreatedAt:ms}#{OrderId}", false, new[] { new __Map.DynamoDbKeyInput("CreatedAt", "CreatedAt"), new __Map.DynamoDbKeyInput("OrderId", "OrderId") }, static __values => Keys.V18Pk.Format((global::System.DateTimeOffset)__values[0]!, (global::System.Guid)__values[1]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "USER#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Id); return true; } },
+                new __Map.DynamoDbKeyTemplate("v02pk", "PROFILE", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.V02Pk.Write(writer)),
+                new __Map.DynamoDbKeyTemplate("v03pk", "{Id}", false, new[] { new __Map.DynamoDbKeyInput("Id", "Id") }, static (writer, __values) => Keys.V03Pk.Write(writer, __values[0].As<string>())) { CopyOf = "Id" },
+                new __Map.DynamoDbKeyTemplate("v04pk", "TENANT#{Tenant}#USER#{Id}", false, new[] { new __Map.DynamoDbKeyInput("Tenant", "Tenant"), new __Map.DynamoDbKeyInput("Id", "Id") }, static (writer, __values) => Keys.V04Pk.Write(writer, __values[0].As<string>(), __values[1].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v05pk", "COUNTRY#{Country}#CANTON#{Canton}", false, new[] { new __Map.DynamoDbKeyInput("Country", "Country"), new __Map.DynamoDbKeyInput("Canton", "Canton") }, static (writer, __values) => Keys.V05Pk.Write(writer, __values[0].As<string>(), __values[1].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v06pk", "ORDER#{CreatedAt}#{OrderId}", false, new[] { new __Map.DynamoDbKeyInput("CreatedAt", "CreatedAt"), new __Map.DynamoDbKeyInput("OrderId", "OrderId") }, static (writer, __values) => Keys.V06Pk.Write(writer, __values[0].As<global::System.DateTimeOffset>(), __values[1].As<global::System.Guid>())),
+                new __Map.DynamoDbKeyTemplate("v07pk", "{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static (writer, __values) => Keys.V07Pk.Write(writer, __values[0].As<decimal>())),
+                new __Map.DynamoDbKeyTemplate("v08pk", "TOTAL#{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static (writer, __values) => Keys.V08Pk.Write(writer, __values[0].As<decimal>())),
+                new __Map.DynamoDbKeyTemplate("v09pk", "A-{X}#B", false, new[] { new __Map.DynamoDbKeyInput("X", "X") }, static (writer, __values) => Keys.V09Pk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v10pk", "v{X}", false, new[] { new __Map.DynamoDbKeyInput("X", "X") }, static (writer, __values) => Keys.V10Pk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v11pk", "N#{Number}", false, new[] { new __Map.DynamoDbKeyInput("Number", "Number") }, static (writer, __values) => Keys.V11Pk.Write(writer, __values[0].As<long>())),
+                new __Map.DynamoDbKeyTemplate("v12pk", "N-{Number}", false, new[] { new __Map.DynamoDbKeyInput("Number", "Number") }, static (writer, __values) => Keys.V12Pk.Write(writer, __values[0].As<long>())),
+                new __Map.DynamoDbKeyTemplate("v13pk", "SEQ#{Sequence:d6}#{Name}", false, new[] { new __Map.DynamoDbKeyInput("Sequence", "Sequence"), new __Map.DynamoDbKeyInput("Name", "Name") }, static (writer, __values) => Keys.V13Pk.Write(writer, __values[0].As<long>(), __values[1].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v14pk", "SEQ#{Sequence:d2}#{Name}", false, new[] { new __Map.DynamoDbKeyInput("Sequence", "Sequence"), new __Map.DynamoDbKeyInput("Name", "Name") }, static (writer, __values) => Keys.V14Pk.Write(writer, __values[0].As<long>(), __values[1].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v15pk", "{A}#{B}#{C}", false, new[] { new __Map.DynamoDbKeyInput("A", "A"), new __Map.DynamoDbKeyInput("B", "B"), new __Map.DynamoDbKeyInput("C", "C") }, static (writer, __values) => Keys.V15Pk.Write(writer, __values[0].As<string>(), __values[1].As<string>(), __values[2].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v16pk", "{A}#{B}", false, new[] { new __Map.DynamoDbKeyInput("A", "A"), new __Map.DynamoDbKeyInput("B", "B") }, static (writer, __values) => Keys.V16Pk.Write(writer, __values[0].As<string>(), __values[1].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v17pk", "L#{City}#{Name}", false, new[] { new __Map.DynamoDbKeyInput("City", "City"), new __Map.DynamoDbKeyInput("Name", "Name") }, static (writer, __values) => Keys.V17Pk.Write(writer, __values[0].As<string>(), __values[1].As<string>())),
+                new __Map.DynamoDbKeyTemplate("v18pk", "ORDER#{CreatedAt:ms}#{OrderId}", false, new[] { new __Map.DynamoDbKeyInput("CreatedAt", "CreatedAt"), new __Map.DynamoDbKeyInput("OrderId", "OrderId") }, static (writer, __values) => Keys.V18Pk.Write(writer, __values[0].As<global::System.DateTimeOffset>(), __values[1].As<global::System.Guid>())),
             });
     }
 
@@ -562,6 +562,17 @@ partial record VectorKeys : __Map.IDynamoDbDiscriminated<global::KeyShapes.Vecto
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Id")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

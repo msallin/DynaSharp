@@ -76,7 +76,8 @@ public sealed class DynamoDbEntityInfoTests
     public async Task Constructor_KeyTemplates_KeepsThem()
     {
         // Arrange
-        var template = new DynamoDbKeyTemplate("gsi1pk", "S#{State}", false, [new DynamoDbKeyInput("State", "state")], static values => "S#" + values[0]);
+        KeyValueWriter write = static (writer, values) => writer.WriteString("S#" + values[0].As<string>());
+        var template = new DynamoDbKeyTemplate("gsi1pk", "S#{State}", false, [new DynamoDbKeyInput("State", "state")], write);
 
         // Act
         var info = new DynamoDbEntityInfo(null, "_type", "pk", ScalarAttributeType.Unknown, null, ScalarAttributeType.Unknown, [], null, keyTemplates: [template]);
@@ -84,8 +85,8 @@ public sealed class DynamoDbEntityInfoTests
         // Assert
         var kept = info.KeyTemplates.Single();
         var input = kept.Inputs.Single();
-        await Assert.That((kept.AttributeName, kept.Text, kept.IsTableKey, input.PropertyName, input.AttributeName, input.ComputedFromAttributes, input.ToAttributeValue, input.IsCutOff, kept.Format!(["a"])))
-            .IsEqualTo(("gsi1pk", "S#{State}", false, "State", (string?)"state", (IReadOnlyList<string>?)null, (Func<object, AttributeValue>?)null, false, "S#a"));
+        await Assert.That((kept.AttributeName, kept.Text, kept.IsTableKey, input.PropertyName, input.AttributeName, input.ComputedFromAttributes, input.Write, input.IsCutOff, ReferenceEquals(kept.Write, write)))
+            .IsEqualTo(("gsi1pk", "S#{State}", false, "State", (string?)"state", (IReadOnlyList<string>?)null, (KeyValueWriter?)null, false, true));
     }
 
     private static DynamoDbEntityInfo GeneratedInfo<T>()

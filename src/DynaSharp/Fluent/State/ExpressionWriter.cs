@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using DynaSharp.Expressions;
+using DynaSharp.Mapping;
 using DynaSharp.Serialization;
 
 namespace DynaSharp.Fluent;
@@ -211,23 +212,21 @@ internal sealed class ExpressionWriter
         _placeholders.AppendValue<T, TConverter>(text, value);
     }
 
-    /// <summary>Adds <c>name = value</c> to the <c>SET</c> clause, for a name that comes from an entity and is taken as it is.</summary>
-    /// <typeparam name="T">The type of the value.</typeparam>
-    /// <typeparam name="TConverter">The converter.</typeparam>
+    /// <summary>Adds <c>name = value</c> to the <c>SET</c> clause, for a key that the code of the entity writes from its inputs.</summary>
     /// <param name="attributeName">The attribute name.</param>
-    /// <param name="value">The value.</param>
-    public void SetAttribute<T, TConverter>(string attributeName, T value)
-        where TConverter : IDynamoDbConverter<T>
+    /// <param name="write">What writes the value.</param>
+    /// <param name="values">The values of the inputs.</param>
+    public void SetAttribute(string attributeName, KeyValueWriter write, ReadOnlySpan<KeyInputValue> values)
     {
         var text = StartAction(Clause.Set, "SET "u8);
         _placeholders.AppendName(text, attributeName);
         text.Append(" = "u8);
-        _placeholders.AppendValue<T, TConverter>(text, value);
+        _placeholders.AppendValue(text, write, values);
     }
 
     /// <summary>
     /// Adds <c>name = source</c> to the <c>SET</c> clause, which copies an attribute of the item, for names that come from an entity and are taken as they are. An action of the update on the attribute takes
-    /// precedence, as in <see cref="SetMissingAttribute"/>, which also keeps two indexes that share the attribute from copying it twice.
+    /// precedence, as in <see cref="SetMissingAttribute{T, TConverter}"/>, which also keeps two indexes that share the attribute from copying it twice.
     /// </summary>
     /// <param name="attributeName">The attribute that is written.</param>
     /// <param name="sourceName">The attribute of the item whose value it takes.</param>
@@ -265,8 +264,26 @@ internal sealed class ExpressionWriter
         }
     }
 
+    /// <summary>Adds <c>name = if_not_exists(name, value)</c> to the <c>SET</c> clause, as <see cref="SetMissingAttribute{T, TConverter}"/> does, for an input that the code of the entity writes.</summary>
+    /// <param name="attributeName">The attribute name.</param>
+    /// <param name="write">What writes the value.</param>
+    /// <param name="value">The value of the input.</param>
+    public void SetMissingAttribute(string attributeName, KeyValueWriter write, KeyInputValue value)
+    {
+        if (!HasActionOnAttribute(attributeName, out var name))
+        {
+            var text = StartAction(Clause.Set, "SET "u8);
+            name = AppendName(text, attributeName, name);
+            text.Append(" = if_not_exists("u8);
+            AppendPlaceholder(text, name);
+            text.Append(", "u8);
+            _placeholders.AppendValue(text, write, new ReadOnlySpan<KeyInputValue>(in value));
+            text.Append((byte)')');
+        }
+    }
+
     /// <summary>
-    /// Adds <c>name = version</c> to the <c>SET</c> clause, the next version of a checked update, unless an action of the update changes the attribute, as in <see cref="SetMissingAttribute"/>.
+    /// Adds <c>name = version</c> to the <c>SET</c> clause, the next version of a checked update, unless an action of the update changes the attribute, as in <see cref="SetMissingAttribute{T, TConverter}"/>.
     /// It runs last, so that it sees them all.
     /// </summary>
     /// <param name="attributeName">The attribute of the version.</param>
@@ -288,7 +305,7 @@ internal sealed class ExpressionWriter
 
     /// <summary>
     /// Adds <c>name = if_not_exists(name, :zero) + :one</c> to the <c>SET</c> clause, the next version of an update that does not know the one it advances from: an item without a version reads as 0, so it
-    /// gets 1, as a first checked write stores. An action of the update on the attribute takes precedence, as in <see cref="SetMissingAttribute"/>. It runs last, so that it sees them all.
+    /// gets 1, as a first checked write stores. An action of the update on the attribute takes precedence, as in <see cref="SetMissingAttribute{T, TConverter}"/>. It runs last, so that it sees them all.
     /// </summary>
     /// <param name="attributeName">The attribute of the version.</param>
     public void AdvanceMissingVersion(string attributeName)

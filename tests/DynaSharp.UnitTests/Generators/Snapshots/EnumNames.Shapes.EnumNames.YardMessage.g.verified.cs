@@ -26,8 +26,8 @@ partial class YardMessage : __Map.IDynamoDbDiscriminated<global::Shapes.EnumName
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "{Owner}#{OwnerKey:raw}", true, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::Shapes.EnumNames.MessageOwner, Shapes_EnumNames_MessageOwnerConverter>((global::Shapes.EnumNames.MessageOwner)__value)), new __Map.DynamoDbKeyInput("OwnerKey", "OwnerKey", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Owner, __parts.OwnerKey } : null },
-                new __Map.DynamoDbKeyTemplate("sk", "MSG#{Owner:d1}#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::Shapes.EnumNames.MessageOwner, Shapes_EnumNames_MessageOwnerConverter>((global::Shapes.EnumNames.MessageOwner)__value)), new __Map.DynamoDbKeyInput("Id", "Id", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Owner, __parts.Id } : null },
+                new __Map.DynamoDbKeyTemplate("pk", "{Owner}#{OwnerKey:raw}", true, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner", write: static (writer, __values) => Shapes_EnumNames_MessageOwnerConverter.Write(writer, __values[0].As<global::Shapes.EnumNames.MessageOwner>())), new __Map.DynamoDbKeyInput("OwnerKey", "OwnerKey", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Owner); __parsed[1] = __values.Of(__parts.OwnerKey); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "MSG#{Owner:d1}#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner", write: static (writer, __values) => Shapes_EnumNames_MessageOwnerConverter.Write(writer, __values[0].As<global::Shapes.EnumNames.MessageOwner>())), new __Map.DynamoDbKeyInput("Id", "Id", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Owner); __parsed[1] = __values.Of(__parts.Id); return true; } },
             });
     }
 
@@ -297,6 +297,27 @@ partial class YardMessage : __Map.IDynamoDbDiscriminated<global::Shapes.EnumName
                 Pk.Write(writer, _0, _1);
                 writer.WriteAttributeName("sk"u8);
                 Sk.Write(writer, _0, _2);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Owner")
+                {
+                    return values.Of(_0);
+                }
+
+                if (propertyName == "OwnerKey")
+                {
+                    return values.Of(_1);
+                }
+
+                if (propertyName == "Id")
+                {
+                    return values.Of(_2);
+                }
+
+                return null;
             }
         }
 

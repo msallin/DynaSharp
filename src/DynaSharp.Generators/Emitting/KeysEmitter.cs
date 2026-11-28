@@ -144,7 +144,7 @@ internal static class KeysEmitter
         }
 
         code.Close();
-        EmitValueOf(code, type, entity, inputs);
+        EmitInputOf(code, type, entity, inputs);
         code.Close();
     }
 
@@ -181,21 +181,21 @@ internal static class KeysEmitter
     private static string Check(TypeModel type, KeyModel key, string throwOnInvalid) =>
         $"{key.BuilderName}.Check({string.Join(", ", Inputs(type, key).Select(static input => input.Parameter).Prepend(throwOnInvalid))})";
 
-    // An entity whose keys give their inputs back has no use for this, and the default of the interface says so.
-    private static void EmitValueOf(IndentedCode code, TypeModel type, EntityModel entity, List<KeyInput> inputs)
+    // An entity whose keys give an update nothing that the text would not give as well has no use for this, and the default of the interface says so.
+    private static void EmitInputOf(IndentedCode code, TypeModel type, EntityModel entity, List<KeyInput> inputs)
     {
         var held = KeyTemplateEmitter.HeldInputs(type, entity);
         if (held.Count > 0)
         {
             code.Blank();
             code.Line("/// <inheritdoc/>");
-            code.Line("public object? ValueOf(string propertyName)");
+            code.Line("public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)");
             code.Open();
             foreach (var property in held)
             {
                 code.Line($"if (propertyName == {CodeText.Literal(property)})");
                 code.Open();
-                code.Line($"return _{inputs.FindIndex(known => known.Property == property)};");
+                code.Line($"return values.Of(_{inputs.FindIndex(known => known.Property == property)});");
                 code.Close();
                 code.Blank();
             }

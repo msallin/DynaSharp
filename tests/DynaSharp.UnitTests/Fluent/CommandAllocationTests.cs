@@ -15,8 +15,6 @@ public sealed class CommandAllocationTests
     private const string PartitionKey = "USER#4f9c2a7e-0b1d-4c3e-9a8f-6d5e4c3b2a19";
     private const string SortKey = "ORDER#2026-10-31T12:34:56.789Z";
     private const int Rounds = 2000;
-    private const long StoredInputsBytes = 512;
-    private const long HeldInputsBytes = 136;
 
     [Test]
     public async Task Build_UpdateWithInterpolatedCondition_AllocatesNothing()
@@ -368,9 +366,8 @@ public sealed class CommandAllocationTests
         await Assert.That(allocated).IsEqualTo(0L);
     }
 
-    // An AttributeValue per input and what reading the key back costs, and for this key with its strings nothing else.
     [Test]
-    public async Task Build_TypedUpdateThatStoresTheInputs_AllocatesWhatItsValuesCost()
+    public async Task Build_TypedUpdateThatStoresTheInputs_AllocatesNothing()
     {
         // Arrange
         using var handler = new StubHandler();
@@ -382,11 +379,11 @@ public sealed class CommandAllocationTests
             table.Update(UserOrder.Keys.Of("alice", Guid.Empty)).IgnoreVersion().Set(UserOrder.Attrs.Lines, 3).StoreKeyInputs()));
 
         // Assert
-        await Assert.That(allocated).IsEqualTo(StoredInputsBytes);
+        await Assert.That(allocated).IsEqualTo(0L);
     }
 
     [Test]
-    public async Task Build_TypedUpdateThatStoresFromAHeldKey_AllocatesWhatItsValuesCost()
+    public async Task Build_TypedUpdateThatStoresFromAHeldKey_AllocatesNothing()
     {
         // Arrange
         using var handler = new StubHandler();
@@ -398,7 +395,40 @@ public sealed class CommandAllocationTests
             table.Update(MeterDay.Keys.Of("m1", DateTimeOffset.UnixEpoch, 7)).Set(MeterDay.Attrs.Note, "x").StoreKeyInputs()));
 
         // Assert
-        await Assert.That(allocated).IsEqualTo(HeldInputsBytes);
+        await Assert.That(allocated).IsEqualTo(0L);
+    }
+
+    [Test]
+    public async Task Build_TypedUpdateThatWritesAnIndexKeyFromItsInputs_AllocatesNothing()
+    {
+        // Arrange (a value type in a handle, an input of the table key from the key, and the key of the index written from them)
+        using var handler = new StubHandler();
+        using var client = TestClient.Create(handler);
+        var invoices = client.Table<TenantInvoice>("Shop");
+
+        // Act
+        var allocated = Measure(invoices, static table => CommandHelpers.FinishAndRelease(
+            table.Update(TenantInvoice.Keys.Of("acme", "2026-09", 2)).Set(TenantInvoice.Attrs.Status, InvoiceState.Paid).Set(TenantInvoice.Attrs.DueDate, new DateOnly(2026, 10, 1))));
+
+        // Assert
+        await Assert.That(allocated).IsEqualTo(0L);
+    }
+
+    [Test]
+    public async Task Build_UpdatesThatTakeKeysOfTwoTypesInTurn_AllocatesNothing()
+    {
+        // Arrange (the state of the pool serves both, and keeps a holder for each type of key)
+        using var handler = new StubHandler();
+        using var client = TestClient.Create(handler);
+        var tables = (client.Table<UserOrder>("Shop"), client.Table<MeterDay>("Shop"));
+
+        // Act
+        var allocated = Measure(tables, static input => CommandHelpers.FinishAndRelease(
+            input.Item1.Update(UserOrder.Keys.Of("alice", Guid.Empty)).IgnoreVersion().Set(UserOrder.Attrs.Lines, 3).StoreKeyInputs())
+            + CommandHelpers.FinishAndRelease(input.Item2.Update(MeterDay.Keys.Of("m1", DateTimeOffset.UnixEpoch, 7)).Set(MeterDay.Attrs.Note, "x").StoreKeyInputs()));
+
+        // Assert
+        await Assert.That(allocated).IsEqualTo(0L);
     }
 
     [Test]

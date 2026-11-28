@@ -11,6 +11,12 @@ internal abstract record KeyEncoding(int FixedWidth)
     public virtual bool IsLossless => true;
 
     /// <summary>
+    /// Gets a value indicating whether parsing returns a value equal to the one formatted, and not only one that formats to the same text: a string, a <see cref="System.Guid"/>, a date, an integer and an
+    /// enum do, while a timestamp keeps no offset or kind and a decimal no scale. A generated key gives such an input to an update as it holds it, because the text would give the same.
+    /// </summary>
+    public virtual bool ReturnsSameValue => false;
+
+    /// <summary>
     /// Gets a value indicating whether a value of the type can be turned away, which is what a <c>TryOf</c> is for. It is about the encoding and not one template: a plain number counts, because a delimiter next to it decides,
     /// and so does <c>d3</c> over a <c>byte</c>, although nothing is too wide for it.
     /// </summary>

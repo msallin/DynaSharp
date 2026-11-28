@@ -30,13 +30,13 @@ partial record PlainRanges : __Map.IDynamoDbDiscriminated<global::KeyShapes.Plai
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("bydigestpk", "D", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.ByDigestPk.Format()),
+                new __Map.DynamoDbKeyTemplate("bydigestpk", "D", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.ByDigestPk.Write(writer)),
                 new __Map.DynamoDbKeyTemplate("Digest", "{Digest}", false, new[] { new __Map.DynamoDbKeyInput("Digest", "Digest") }),
-                new __Map.DynamoDbKeyTemplate("bywaitpk", "W", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.ByWaitPk.Format()),
+                new __Map.DynamoDbKeyTemplate("bywaitpk", "W", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.ByWaitPk.Write(writer)),
                 new __Map.DynamoDbKeyTemplate("Wait", "{Wait}", false, new[] { new __Map.DynamoDbKeyInput("Wait", "Wait") }),
-                new __Map.DynamoDbKeyTemplate("byplanpk", "P", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.ByPlanPk.Format()),
+                new __Map.DynamoDbKeyTemplate("byplanpk", "P", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.ByPlanPk.Write(writer)),
                 new __Map.DynamoDbKeyTemplate("Plan", "{Plan}", false, new[] { new __Map.DynamoDbKeyInput("Plan", "Plan") }),
-                new __Map.DynamoDbKeyTemplate("bynotepk", "N", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.ByNotePk.Format()),
+                new __Map.DynamoDbKeyTemplate("bynotepk", "N", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.ByNotePk.Write(writer)),
                 new __Map.DynamoDbKeyTemplate("Note", "{Note}", false, new[] { new __Map.DynamoDbKeyInput("Note", "Note") }),
             });
     }

@@ -28,9 +28,9 @@ partial record NickName : __Map.IDynamoDbDiscriminated<global::KeyShapes.NickNam
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Id } : null },
-                new __Map.DynamoDbKeyTemplate("shared", "NICK#{Nick}", false, new[] { new __Map.DynamoDbKeyInput("Nick", "Nick") }, static __values => Keys.ByNickAndAgePk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bynickandagesk", "{Age:d3}", false, new[] { new __Map.DynamoDbKeyInput("Age", "Age") }, static __values => Keys.ByNickAndAgeSk.Format((int)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Id); return true; } },
+                new __Map.DynamoDbKeyTemplate("shared", "NICK#{Nick}", false, new[] { new __Map.DynamoDbKeyInput("Nick", "Nick") }, static (writer, __values) => Keys.ByNickAndAgePk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("bynickandagesk", "{Age:d3}", false, new[] { new __Map.DynamoDbKeyInput("Age", "Age") }, static (writer, __values) => Keys.ByNickAndAgeSk.Write(writer, __values[0].As<int>())),
             });
     }
 
@@ -224,6 +224,17 @@ partial record NickName : __Map.IDynamoDbDiscriminated<global::KeyShapes.NickNam
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Id")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

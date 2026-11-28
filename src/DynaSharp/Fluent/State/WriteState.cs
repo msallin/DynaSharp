@@ -19,8 +19,8 @@ internal struct WriteState
     public long? EntityVersion { get; set; }
 
     /// <summary>
-    /// Gets or sets the generated key of an update, for an entity with an input that the text of its key does not give back. Every other update reads its key from
-    /// <see cref="CommandState.Body"/> when it needs it, see <see cref="CommandState.ReadKey"/>, so this stays empty and costs nothing.
+    /// Gets or sets the generated key of an update, for an entity with a key of the table made of properties. An input the key does not give is read from the key in
+    /// <see cref="CommandState.Body"/>, see <see cref="CommandState.KeyReader"/>.
     /// </summary>
     public HeldKey? HeldKey { get; set; }
 

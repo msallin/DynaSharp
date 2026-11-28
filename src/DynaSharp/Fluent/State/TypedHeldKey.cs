@@ -11,7 +11,7 @@ internal sealed class TypedHeldKey<TKey> : HeldKey
     public TKey Key { get; set; } = default!;
 
     /// <inheritdoc/>
-    public override object? ValueOf(string propertyName) => Key.ValueOf(propertyName);
+    public override KeyInputValue? InputOf(string propertyName, KeyInputValues values) => Key.InputOf(propertyName, values);
 
     /// <inheritdoc/>
     public override void Clear() => Key = default!;

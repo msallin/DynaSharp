@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using DynaSharp.Mapping;
 using DynaSharp.Serialization;
 
 namespace DynaSharp.Fluent;
@@ -143,6 +144,19 @@ internal struct PlaceholderMaps
         var mark = _values.WrittenCount;
         var start = StartValue();
         TConverter.Write(new DynamoDbWriter(_valueJson, _values), value);
+        CommandState.EndWrite(_valueJson);
+        EndValue(text, mark, start);
+    }
+
+    /// <summary>Writes one value that the code of an entity makes from key inputs and a placeholder for it. Equal values share a placeholder.</summary>
+    /// <param name="text">The expression text.</param>
+    /// <param name="write">What writes the attribute value.</param>
+    /// <param name="values">The values it is made of.</param>
+    public void AppendValue(PooledByteBuffer text, KeyValueWriter write, ReadOnlySpan<KeyInputValue> values)
+    {
+        var mark = _values.WrittenCount;
+        var start = StartValue();
+        write(new DynamoDbWriter(_valueJson, _values), values);
         CommandState.EndWrite(_valueJson);
         EndValue(text, mark, start);
     }

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using DynaSharp.Fluent;
+using DynaSharp.Mapping;
 using DynaSharp.Serialization;
 using DynaSharp.Testing;
 using static DynaSharp.Expr;
@@ -19,14 +20,15 @@ public sealed class CommandStateResetTests
     private const string PageWithNextKey = """{"Items":[],"Count":0,"ScannedCount":0,"LastEvaluatedKey":{"pk":{"S":"a"}}}""";
 
     // The objects a state owns for its whole life and the structs it keeps in one field each, which are walked field by field. A buffer and a JSON writer are compared by what they hold, everything else by value.
-    private static readonly HashSet<Type> Parts = [typeof(CommandState), typeof(WriteState), typeof(ReadOptions), typeof(ExpressionWriter), typeof(PlaceholderMaps), typeof(ActionList), typeof(KeyInputChanges)];
+    private static readonly HashSet<Type> Parts = [typeof(CommandState), typeof(WriteState), typeof(ReadOptions), typeof(ExpressionWriter), typeof(PlaceholderMaps), typeof(ActionList), typeof(KeyInputChanges), typeof(KeyInputValues)];
 
     // Fields that keep their value on purpose. Everything else must be back at what a new state holds.
     private static readonly Dictionary<string, string> Survivors = new(StringComparer.Ordinal)
     {
         ["CommandState._core"] = "The client the state goes back to, which never changes.",
         ["CommandState._version"] = "It only ever grows, so that a handle from before the release no longer matches.",
-        ["CommandState._keyHolder"] = "Capacity: a holder that the next update of that key fills again, and Release takes the key out of it.",
+        ["CommandState._keyHolders"] = "Capacity: a holder per type of key that the next update of that key fills again, and Release takes the key out of each.",
+        ["KeyInputValues._free"] = "Capacity: holders of values that the next update fills again, and Release takes the value out of each.",
         ["CommandState.<Pool>k__BackingField"] = "The pool of the client, which never changes.",
         ["PlaceholderMaps._nameSlices"] = "Capacity: offsets, of which only those below the count are read.",
         ["PlaceholderMaps._valueSlices"] = "Capacity: offsets, of which only those below the count are read.",
@@ -45,6 +47,7 @@ public sealed class CommandStateResetTests
         [typeof(ArraySegment<byte>)] = new ArraySegment<byte>([1]),
         [typeof(Action<DynamoDbWriter, object>)] = new Action<DynamoDbWriter, object>(static (_, _) => { }),
         [typeof(HeldKey)] = new TypedHeldKey<MeterDay.Keys.PrimaryKey>(),
+        [typeof(KeyInputValue)] = new KeyInputValue<int>(),
         [typeof(Action<DynamoDbMappingException>)] = new Action<DynamoDbMappingException>(static _ => { }),
     };
 
@@ -96,7 +99,7 @@ public sealed class CommandStateResetTests
         state.Release(state.Version);
 
         // Assert
-        await Assert.That((state.Write.HeldKey, holder.ValueOf("Meter"))).IsEqualTo((null, null));
+        await Assert.That((state.Write.HeldKey, holder.InputOf("Meter", state.KeyInputs.Values)!.As<string?>())).IsEqualTo((null, null));
     }
 
     [Test]
@@ -229,7 +232,8 @@ public sealed class CommandStateResetTests
 
                 return array;
             case IList list:
-                list.Add(RuntimeHelpers.GetUninitializedObject(type.GetGenericArguments()[0]));
+                var element = type.GetGenericArguments()[0];
+                list.Add(Sentinels.TryGetValue(element, out var sentinel) ? sentinel : RuntimeHelpers.GetUninitializedObject(element));
                 return list;
             case not null when Parts.Contains(value.GetType()):
                 Fill(value);

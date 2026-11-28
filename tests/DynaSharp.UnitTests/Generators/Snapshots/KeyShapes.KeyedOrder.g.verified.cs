@@ -29,13 +29,13 @@ partial record KeyedOrder : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keyed
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "USER#{UserId}", true, new[] { new __Map.DynamoDbKeyInput("UserId", "UserId", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>((global::System.Guid)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.UserId } : null },
-                new __Map.DynamoDbKeyTemplate("sk", "ORDER#{CreatedAt}#{OrderId}", true, new[] { new __Map.DynamoDbKeyInput("CreatedAt", "CreatedAt", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.DateTimeOffset, global::DynaSharp.Serialization.DateTimeOffsetConverter>((global::System.DateTimeOffset)__value)), new __Map.DynamoDbKeyInput("OrderId", "OrderId", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.Guid, global::DynaSharp.Serialization.GuidConverter>((global::System.Guid)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.CreatedAt, __parts.OrderId } : null },
-                new __Map.DynamoDbKeyTemplate("gsi1pk", "STATUS#{Status}", false, new[] { new __Map.DynamoDbKeyInput("Status", "Status") }, static __values => Keys.Gsi1Pk.Format((global::KeyShapes.Plan)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("gsi1sk", "{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static __values => Keys.Gsi1Sk.Format((decimal)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("gsi2pk", "TRACK#{TrackingId}", false, new[] { new __Map.DynamoDbKeyInput("TrackingId", "TrackingId") }, static __values => Keys.Gsi2Pk.Format((global::System.Guid)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("gsi2sk", "{ShippedAt}", false, new[] { new __Map.DynamoDbKeyInput("ShippedAt", "ShippedAt") }, static __values => Keys.Gsi2Sk.Format((global::System.DateTimeOffset)__values[0]!)) { CopyOf = "ShippedAt" },
-                new __Map.DynamoDbKeyTemplate("lsi1sk", "TOTAL#{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static __values => Keys.Lsi1Sk.Format((decimal)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "USER#{UserId}", true, new[] { new __Map.DynamoDbKeyInput("UserId", "UserId", write: static (writer, __values) => global::DynaSharp.Serialization.GuidConverter.Write(writer, __values[0].As<global::System.Guid>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.UserId); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "ORDER#{CreatedAt}#{OrderId}", true, new[] { new __Map.DynamoDbKeyInput("CreatedAt", "CreatedAt", write: static (writer, __values) => global::DynaSharp.Serialization.DateTimeOffsetConverter.Write(writer, __values[0].As<global::System.DateTimeOffset>())), new __Map.DynamoDbKeyInput("OrderId", "OrderId", write: static (writer, __values) => global::DynaSharp.Serialization.GuidConverter.Write(writer, __values[0].As<global::System.Guid>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.CreatedAt); __parsed[1] = __values.Of(__parts.OrderId); return true; } },
+                new __Map.DynamoDbKeyTemplate("gsi1pk", "STATUS#{Status}", false, new[] { new __Map.DynamoDbKeyInput("Status", "Status") }, static (writer, __values) => Keys.Gsi1Pk.Write(writer, __values[0].As<global::KeyShapes.Plan>())),
+                new __Map.DynamoDbKeyTemplate("gsi1sk", "{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static (writer, __values) => Keys.Gsi1Sk.Write(writer, __values[0].As<decimal>())),
+                new __Map.DynamoDbKeyTemplate("gsi2pk", "TRACK#{TrackingId}", false, new[] { new __Map.DynamoDbKeyInput("TrackingId", "TrackingId") }, static (writer, __values) => Keys.Gsi2Pk.Write(writer, __values[0].As<global::System.Guid>())),
+                new __Map.DynamoDbKeyTemplate("gsi2sk", "{ShippedAt}", false, new[] { new __Map.DynamoDbKeyInput("ShippedAt", "ShippedAt") }, static (writer, __values) => Keys.Gsi2Sk.Write(writer, __values[0].As<global::System.DateTimeOffset>())) { CopyOf = "ShippedAt" },
+                new __Map.DynamoDbKeyTemplate("lsi1sk", "TOTAL#{Total:n10.2}", false, new[] { new __Map.DynamoDbKeyInput("Total", "Total") }, static (writer, __values) => Keys.Lsi1Sk.Write(writer, __values[0].As<decimal>())),
             });
     }
 
@@ -398,6 +398,22 @@ partial record KeyedOrder : __Map.IDynamoDbDiscriminated<global::KeyShapes.Keyed
                 Pk.Write(writer, _0);
                 writer.WriteAttributeName("sk"u8);
                 Sk.Write(writer, _1, _2);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "UserId")
+                {
+                    return values.Of(_0);
+                }
+
+                if (propertyName == "OrderId")
+                {
+                    return values.Of(_2);
+                }
+
+                return null;
             }
         }
 

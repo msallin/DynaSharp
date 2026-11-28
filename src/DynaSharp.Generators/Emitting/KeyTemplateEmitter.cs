@@ -1,7 +1,7 @@
 namespace DynaSharp.Generators;
 
 /// <summary>
-/// Writes the metadata of an update: every key attribute that is made of properties, once, with a delegate that formats it. A key of the table has none, because an
+/// Writes the metadata of an update: every key attribute that is made of properties, once, with a delegate that writes it. A key of the table has none, because an
 /// update must not touch it, and neither has a plain key, whose attribute is the property. A plain key of the table is left out, DynamoDB rejects its update by itself and an entity with
 /// nothing here costs an update nothing, unless an index key is made of it. A key without inputs cannot go stale, and it is here because an update has to write it: with the other key of its
 /// index, or on every update when the other key of the index is like it or a key of the table. A key of the table with an input that an index key repeats or that has an attribute of its own also says how to read that
@@ -15,7 +15,7 @@ internal static class KeyTemplateEmitter
 
     private const string Parts = "__parts";
 
-    private const string Value = "__value";
+    private const string Parsed = "__parsed";
 
     public static List<string> Lines(TypeModel type, EntityModel entity)
     {
@@ -23,33 +23,42 @@ internal static class KeyTemplateEmitter
         var indexKeys = IndexKeys(entity);
         var readers = PlaceholdersOf(indexKeys);
         var stored = StoredInputs(type, tableKeys);
-        var lost = LostInputs(tableKeys, readers, stored);
         var lines = new List<string>();
         foreach (var key in tableKeys)
         {
             var parse = Parse(type, key, readers, stored);
             if (Placeholders(key).Any() || parse is not null)
             {
-                lines.Add(Line(type, entity, key, isTableKey: true, stored, format: null, parse, Placeholders(key).Any(placeholder => lost.Contains(placeholder.Property)), copyOf: null));
+                lines.Add(Line(type, entity, key, isTableKey: true, stored, write: null, parse, copyOf: null));
             }
         }
 
-        lines.AddRange(indexKeys.Select(key => Line(type, entity, key, isTableKey: false, stored, Format(key), parse: null, losesValues: false, CopySource(type, key))));
+        lines.AddRange(indexKeys.Select(key => Line(type, entity, key, isTableKey: false, stored, Write(key), parse: null, CopySource(type, key))));
         return lines;
     }
 
-    /// <summary>Finds what a generated key has to give an update, because the text of the key does not.</summary>
+    /// <summary>
+    /// Finds what a generated key gives an update, which then does not read the text of the key: every property an index key repeats or an update can store when the text holds less than one of them wants,
+    /// and otherwise those whose value the text would give back as it is, see <see cref="KeyEncoding.ReturnsSameValue"/>.
+    /// </summary>
     /// <param name="type">The type of the entity.</param>
     /// <param name="entity">The entity.</param>
-    /// <returns>The properties an index key repeats or an update can store, or nothing if the text of the key gives each of them back.</returns>
+    /// <returns>The properties, or nothing for a key the text of which gives every one of them back only as an equal text.</returns>
     public static List<string> HeldInputs(TypeModel type, EntityModel entity)
     {
         var tableKeys = entity.TableKeys().ToList();
         var readers = PlaceholdersOf(IndexKeys(entity));
         var stored = StoredInputs(type, tableKeys);
-        return LostInputs(tableKeys, readers, stored).Count == 0
-            ? []
-            : [.. tableKeys.SelectMany(Inputs).Where(input => stored.Contains(input) || readers.Exists(reader => reader.Property == input)).Distinct()];
+        var wanted = tableKeys.SelectMany(Inputs).Where(input => stored.Contains(input) || readers.Exists(reader => reader.Property == input)).Distinct().ToList();
+        if (LostInputs(tableKeys, readers, stored).Count > 0)
+        {
+            return wanted;
+        }
+
+        // A plain key is read by its converter, which need not give back the value it was given.
+        var placeholders = PlaceholdersOf(tableKeys);
+        return wanted.FindAll(input => tableKeys.TrueForAll(key => key.Template is not null || key.PlainProperty != input)
+            && placeholders.FindAll(placeholder => placeholder.Property == input).TrueForAll(static placeholder => placeholder.Encoding.ReturnsSameValue));
     }
 
     /// <summary>
@@ -108,7 +117,7 @@ internal static class KeyTemplateEmitter
         return lost;
     }
 
-    private static string Line(TypeModel type, EntityModel entity, KeyModel key, bool isTableKey, HashSet<string> stored, string? format, string? parse, bool losesValues, string? copyOf)
+    private static string Line(TypeModel type, EntityModel entity, KeyModel key, bool isTableKey, HashSet<string> stored, string? write, string? parse, string? copyOf)
     {
         var text = key.Template?.Text ?? "{" + key.PlainProperty + "}";
         var inputs = key.Template is null
@@ -121,20 +130,15 @@ internal static class KeyTemplateEmitter
             isTableKey ? "true" : "false",
             inputs.Count > 0 ? $"new[] {{ {string.Join(", ", inputs)} }}" : "global::System.Array.Empty<__Map.DynamoDbKeyInput>()",
         };
-        if (format is not null)
+        if (write is not null)
         {
-            arguments.Add(format);
+            arguments.Add(write);
         }
 
         var members = new List<string>();
         if (parse is not null)
         {
             members.Add($"Parse = {parse}");
-        }
-
-        if (losesValues)
-        {
-            members.Add("LosesValues = true");
         }
 
         if (copyOf is not null)
@@ -146,7 +150,7 @@ internal static class KeyTemplateEmitter
         return members.Count == 0 ? line : $"{line} {{ {string.Join(", ", members)} }}";
     }
 
-    // A [KeyOnly] property and a computed one that is not stored have no attribute, so no handle can set them. The value of a stored input goes through the type parameter, which reaches a Write that a converter implements explicitly.
+    // A [KeyOnly] property and a computed one that is not stored have no attribute, so no handle can set them. The value of a stored input goes through the forwarder of its converter, which reaches a Write that a converter implements explicitly.
     private static string Input(TypeModel type, EntityModel entity, string property, PlaceholderSegment? stored)
     {
         var arguments = new List<string> { CodeText.Literal(property), CodeText.OptionalLiteral(AttributeOf(type, property)) };
@@ -157,8 +161,7 @@ internal static class KeyTemplateEmitter
 
         if (stored is not null)
         {
-            var converter = type.Property(property).Converter!.WriteConverter;
-            arguments.Add($"toAttributeValue: static {Value} => __Ser.ConverterChecks.ToAttributeValue<{stored.ValueType}, {converter}>(({stored.ValueType}){Value})");
+            arguments.Add($"write: static (writer, {Values}) => {type.Property(property).Converter!.WriteCall($"{Values}[0].As<{stored.ValueType}>()")}");
             if (!stored.Encoding.IsLossless)
             {
                 arguments.Add("isCutOff: true");
@@ -168,15 +171,15 @@ internal static class KeyTemplateEmitter
         return $"new __Map.DynamoDbKeyInput({string.Join(", ", arguments)})";
     }
 
-    private static string? Format(KeyModel key)
+    private static string? Write(KeyModel key)
     {
         if (key.Template is null)
         {
             return null;
         }
 
-        var values = Placeholders(key).Select(static (placeholder, index) => $"({placeholder.ValueType}){Values}[{CodeText.Number(index)}]!");
-        return $"static {Values} => Keys.{key.BuilderName}.Format({string.Join(", ", values)})";
+        var values = Placeholders(key).Select(static (placeholder, index) => $"{Values}[{CodeText.Number(index)}].As<{placeholder.ValueType}>()");
+        return $"static (writer, {Values}) => Keys.{key.BuilderName}.Write({string.Join(", ", values.Prepend("writer"))})";
     }
 
     private static string? Parse(TypeModel type, KeyModel key, List<PlaceholderSegment> readers, HashSet<string> stored)
@@ -186,13 +189,14 @@ internal static class KeyTemplateEmitter
             return null;
         }
 
+        var name = CodeText.Utf8(key.AttributeName);
         if (key.Template is null)
         {
             var property = type.Property(key.PlainProperty!);
-            return $"static {Key} => new object?[] {{ __Ser.ConverterChecks.ReadValue<{property.ValueType}, {property.Converter!.ReadConverter}>({Key}) }}";
+            return $"static ({Key}, {Values}, {Parsed}) => {{ if (!__Ser.ConverterChecks.TryFindValue<{property.ValueType}, {property.Converter!.ReadConverter}>({Key}, {name}, out var {Parts})) {{ return false; }} {Parsed}[0] = {Values}.Of({Parts}); return true; }}";
         }
 
-        var values = Placeholders(key).Select(placeholder => GivesBack(placeholder, readers) ? $"{Parts}.{Names.Identifier(placeholder.Property)}" : "null");
-        return $"static {Key} => {Key}.Type == global::DynaSharp.AttributeType.String && Keys.{key.BuilderName}.TryParse({Key}.AsString(), out var {Parts}) ? new object?[] {{ {string.Join(", ", values)} }} : null";
+        var values = Placeholders(key).Select((placeholder, index) => GivesBack(placeholder, readers) ? $" {Parsed}[{CodeText.Number(index)}] = {Values}.Of({Parts}.{Names.Identifier(placeholder.Property)});" : string.Empty);
+        return $"static ({Key}, {Values}, {Parsed}) => {{ if (!__Ser.ConverterChecks.TryFindString({Key}, {name}, out var __text) || !Keys.{key.BuilderName}.TryParse(__text, out var {Parts})) {{ return false; }}{string.Concat(values)} return true; }}";
     }
 }

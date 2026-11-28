@@ -26,8 +26,8 @@ partial record GridCell : __Map.IDynamoDbDiscriminated<global::KeyShapes.GridCel
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "GRID#{Name}", true, new[] { new __Map.DynamoDbKeyInput("Name", "Name", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Name } : null },
-                new __Map.DynamoDbKeyTemplate("sk", "CELL#{Column}#{Row:d3}", true, new[] { new __Map.DynamoDbKeyInput("Column", "Column", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)), new __Map.DynamoDbKeyInput("Row", "Row", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<int, global::DynaSharp.Serialization.NumberConverter<int>>((int)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Column, __parts.Row } : null },
+                new __Map.DynamoDbKeyTemplate("pk", "GRID#{Name}", true, new[] { new __Map.DynamoDbKeyInput("Name", "Name", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Name); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "CELL#{Column}#{Row:d3}", true, new[] { new __Map.DynamoDbKeyInput("Column", "Column", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())), new __Map.DynamoDbKeyInput("Row", "Row", write: static (writer, __values) => global::DynaSharp.Serialization.NumberConverter<int>.Write(writer, __values[0].As<int>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Column); __parsed[1] = __values.Of(__parts.Row); return true; } },
             });
     }
 
@@ -210,6 +210,27 @@ partial record GridCell : __Map.IDynamoDbDiscriminated<global::KeyShapes.GridCel
                 Pk.Write(writer, _0);
                 writer.WriteAttributeName("sk"u8);
                 Sk.Write(writer, _1, _2);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Name")
+                {
+                    return values.Of(_0);
+                }
+
+                if (propertyName == "Column")
+                {
+                    return values.Of(_1);
+                }
+
+                if (propertyName == "Row")
+                {
+                    return values.Of(_2);
+                }
+
+                return null;
             }
         }
 

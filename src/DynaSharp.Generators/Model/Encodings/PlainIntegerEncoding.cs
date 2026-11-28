@@ -4,6 +4,8 @@ namespace DynaSharp.Generators;
 /// <param name="Type">The integer type.</param>
 internal sealed record PlainIntegerEncoding(IntegerType Type) : KeyEncoding(0)
 {
+    public override bool ReturnsSameValue => true;
+
     public override string WriteCall(string key, string value, string delimiters, string placeholder) =>
         $"{key}.WriteInteger(({Type.ReaderType}){value}, {delimiters}, {placeholder})";
 

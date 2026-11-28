@@ -28,11 +28,11 @@ partial record FeaturedPost : __Map.IDynamoDbDiscriminated<global::KeyShapes.Fea
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "POST#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Id } : null },
-                new __Map.DynamoDbKeyTemplate("featuredpk", "FEATURED", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.FeaturedPk.Format()),
-                new __Map.DynamoDbKeyTemplate("featuredsk", "ON#{FeaturedOn}", false, new[] { new __Map.DynamoDbKeyInput("FeaturedOn", "FeaturedOn") }, static __values => Keys.FeaturedSk.Format((global::System.DateOnly)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("everythingpk", "ALL", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static __values => Keys.EverythingPk.Format()),
-                new __Map.DynamoDbKeyTemplate("everythingsk", "{Title}", false, new[] { new __Map.DynamoDbKeyInput("Title", "Title") }, static __values => Keys.EverythingSk.Format((string)__values[0]!)) { CopyOf = "Title" },
+                new __Map.DynamoDbKeyTemplate("pk", "POST#{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Id); return true; } },
+                new __Map.DynamoDbKeyTemplate("featuredpk", "FEATURED", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.FeaturedPk.Write(writer)),
+                new __Map.DynamoDbKeyTemplate("featuredsk", "ON#{FeaturedOn}", false, new[] { new __Map.DynamoDbKeyInput("FeaturedOn", "FeaturedOn") }, static (writer, __values) => Keys.FeaturedSk.Write(writer, __values[0].As<global::System.DateOnly>())),
+                new __Map.DynamoDbKeyTemplate("everythingpk", "ALL", false, global::System.Array.Empty<__Map.DynamoDbKeyInput>(), static (writer, __values) => Keys.EverythingPk.Write(writer)),
+                new __Map.DynamoDbKeyTemplate("everythingsk", "{Title}", false, new[] { new __Map.DynamoDbKeyInput("Title", "Title") }, static (writer, __values) => Keys.EverythingSk.Write(writer, __values[0].As<string>())) { CopyOf = "Title" },
             });
     }
 
@@ -230,6 +230,17 @@ partial record FeaturedPost : __Map.IDynamoDbDiscriminated<global::KeyShapes.Fea
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Id")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

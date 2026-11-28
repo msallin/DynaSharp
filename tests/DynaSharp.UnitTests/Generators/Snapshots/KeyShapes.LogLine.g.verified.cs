@@ -28,12 +28,12 @@ partial record LogLine : __Map.IDynamoDbDiscriminated<global::KeyShapes.LogLine>
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "LOG#{Stream}", true, new[] { new __Map.DynamoDbKeyInput("Stream", "Stream", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Stream } : null },
-                new __Map.DynamoDbKeyTemplate("sk", "AT#{Day}#{At:ms}#{Sequence:d4}", true, new[] { new __Map.DynamoDbKeyInput("Day", "Day", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.DateOnly, global::DynaSharp.Serialization.DateOnlyConverter>((global::System.DateOnly)__value)), new __Map.DynamoDbKeyInput("At", "At", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::System.DateTimeOffset, global::DynaSharp.Serialization.DateTimeOffsetConverter>((global::System.DateTimeOffset)__value), isCutOff: true), new __Map.DynamoDbKeyInput("Sequence", "Sequence", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<int, global::DynaSharp.Serialization.NumberConverter<int>>((int)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Sk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Day, null, __parts.Sequence } : null, LosesValues = true },
-                new __Map.DynamoDbKeyTemplate("byownerpk", "OWNER#{Owner}", false, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner") }, static __values => Keys.ByOwnerPk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("byownersk", "TAG#{Tag}", false, new[] { new __Map.DynamoDbKeyInput("Tag", "Tag") }, static __values => Keys.ByOwnerSk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bywhenpk", "W#{When}", false, new[] { new __Map.DynamoDbKeyInput("When", "When") }, static __values => Keys.ByWhenPk.Format((global::System.DateTime)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bywhensk", "{When:ms}", false, new[] { new __Map.DynamoDbKeyInput("When", "When") }, static __values => Keys.ByWhenSk.Format((global::System.DateTime)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "LOG#{Stream}", true, new[] { new __Map.DynamoDbKeyInput("Stream", "Stream", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Stream); return true; } },
+                new __Map.DynamoDbKeyTemplate("sk", "AT#{Day}#{At:ms}#{Sequence:d4}", true, new[] { new __Map.DynamoDbKeyInput("Day", "Day", write: static (writer, __values) => global::DynaSharp.Serialization.DateOnlyConverter.Write(writer, __values[0].As<global::System.DateOnly>())), new __Map.DynamoDbKeyInput("At", "At", write: static (writer, __values) => global::DynaSharp.Serialization.DateTimeOffsetConverter.Write(writer, __values[0].As<global::System.DateTimeOffset>()), isCutOff: true), new __Map.DynamoDbKeyInput("Sequence", "Sequence", write: static (writer, __values) => global::DynaSharp.Serialization.NumberConverter<int>.Write(writer, __values[0].As<int>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "sk"u8, out var __text) || !Keys.Sk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Day); __parsed[2] = __values.Of(__parts.Sequence); return true; } },
+                new __Map.DynamoDbKeyTemplate("byownerpk", "OWNER#{Owner}", false, new[] { new __Map.DynamoDbKeyInput("Owner", "Owner") }, static (writer, __values) => Keys.ByOwnerPk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("byownersk", "TAG#{Tag}", false, new[] { new __Map.DynamoDbKeyInput("Tag", "Tag") }, static (writer, __values) => Keys.ByOwnerSk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("bywhenpk", "W#{When}", false, new[] { new __Map.DynamoDbKeyInput("When", "When") }, static (writer, __values) => Keys.ByWhenPk.Write(writer, __values[0].As<global::System.DateTime>())),
+                new __Map.DynamoDbKeyTemplate("bywhensk", "{When:ms}", false, new[] { new __Map.DynamoDbKeyInput("When", "When") }, static (writer, __values) => Keys.ByWhenSk.Write(writer, __values[0].As<global::System.DateTime>())),
             });
     }
 
@@ -354,26 +354,26 @@ partial record LogLine : __Map.IDynamoDbDiscriminated<global::KeyShapes.LogLine>
             }
 
             /// <inheritdoc/>
-            public object? ValueOf(string propertyName)
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
             {
                 if (propertyName == "Stream")
                 {
-                    return _0;
+                    return values.Of(_0);
                 }
 
                 if (propertyName == "Day")
                 {
-                    return _1;
+                    return values.Of(_1);
                 }
 
                 if (propertyName == "At")
                 {
-                    return _2;
+                    return values.Of(_2);
                 }
 
                 if (propertyName == "Sequence")
                 {
-                    return _3;
+                    return values.Of(_3);
                 }
 
                 return null;

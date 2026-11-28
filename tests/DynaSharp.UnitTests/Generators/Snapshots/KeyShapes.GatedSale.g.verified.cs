@@ -28,10 +28,10 @@ partial record GatedSale : __Map.IDynamoDbDiscriminated<global::KeyShapes.GatedS
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<string, global::DynaSharp.Serialization.StringConverter>((string)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Id } : null },
-                new __Map.DynamoDbKeyTemplate("shared", "TENANT#{Tenant}", false, new[] { new __Map.DynamoDbKeyInput("Tenant", "Tenant") }, static __values => Keys.BySellerPk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bysellersk", "SELLER#{Seller}", false, new[] { new __Map.DynamoDbKeyInput("Seller", "Seller") }, static __values => Keys.BySellerSk.Format((string)__values[0]!)),
-                new __Map.DynamoDbKeyTemplate("bybuyersk", "BUYER#{Buyer}", false, new[] { new __Map.DynamoDbKeyInput("Buyer", "Buyer") }, static __values => Keys.ByBuyerSk.Format((string)__values[0]!)),
+                new __Map.DynamoDbKeyTemplate("pk", "{Id}", true, new[] { new __Map.DynamoDbKeyInput("Id", "Id", write: static (writer, __values) => global::DynaSharp.Serialization.StringConverter.Write(writer, __values[0].As<string>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Id); return true; } },
+                new __Map.DynamoDbKeyTemplate("shared", "TENANT#{Tenant}", false, new[] { new __Map.DynamoDbKeyInput("Tenant", "Tenant") }, static (writer, __values) => Keys.BySellerPk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("bysellersk", "SELLER#{Seller}", false, new[] { new __Map.DynamoDbKeyInput("Seller", "Seller") }, static (writer, __values) => Keys.BySellerSk.Write(writer, __values[0].As<string>())),
+                new __Map.DynamoDbKeyTemplate("bybuyersk", "BUYER#{Buyer}", false, new[] { new __Map.DynamoDbKeyInput("Buyer", "Buyer") }, static (writer, __values) => Keys.ByBuyerSk.Write(writer, __values[0].As<string>())),
             });
     }
 
@@ -251,6 +251,17 @@ partial record GatedSale : __Map.IDynamoDbDiscriminated<global::KeyShapes.GatedS
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Id")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

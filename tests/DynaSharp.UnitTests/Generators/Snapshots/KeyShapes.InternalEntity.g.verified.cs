@@ -26,7 +26,7 @@ partial class InternalEntity : __Map.IDynamoDbDiscriminated<global::KeyShapes.In
             versionAttributeName: null,
             keyTemplates: new __Map.DynamoDbKeyTemplate[]
             {
-                new __Map.DynamoDbKeyTemplate("pk", "I#{Kind}", true, new[] { new __Map.DynamoDbKeyInput("Kind", "Kind", toAttributeValue: static __value => __Ser.ConverterChecks.ToAttributeValue<global::KeyShapes.InternalKind, KeyShapes_InternalKindConverter>((global::KeyShapes.InternalKind)__value)) }) { Parse = static __key => __key.Type == global::DynaSharp.AttributeType.String && Keys.Pk.TryParse(__key.AsString(), out var __parts) ? new object?[] { __parts.Kind } : null },
+                new __Map.DynamoDbKeyTemplate("pk", "I#{Kind}", true, new[] { new __Map.DynamoDbKeyInput("Kind", "Kind", write: static (writer, __values) => KeyShapes_InternalKindConverter.Write(writer, __values[0].As<global::KeyShapes.InternalKind>())) }) { Parse = static (__key, __values, __parsed) => { if (!__Ser.ConverterChecks.TryFindString(__key, "pk"u8, out var __text) || !Keys.Pk.TryParse(__text, out var __parts)) { return false; } __parsed[0] = __values.Of(__parts.Kind); return true; } },
             });
     }
 
@@ -208,6 +208,17 @@ partial class InternalEntity : __Map.IDynamoDbDiscriminated<global::KeyShapes.In
 
                 writer.WriteAttributeName("pk"u8);
                 Pk.Write(writer, _0);
+            }
+
+            /// <inheritdoc/>
+            public global::DynaSharp.Mapping.KeyInputValue? InputOf(string propertyName, global::DynaSharp.Mapping.KeyInputValues values)
+            {
+                if (propertyName == "Kind")
+                {
+                    return values.Of(_0);
+                }
+
+                return null;
             }
         }
 

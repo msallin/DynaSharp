@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace DynaSharp.Serialization;
@@ -93,27 +94,40 @@ public static class ConverterChecks
     }
 
     /// <summary>
-    /// Reads a plain key of the table through its converter, for the code the source generator emits when an index key is made of it. The value goes through the wire format, so it cannot
-    /// drift from what a response reads.
+    /// Finds a plain key of the table in a key and reads it through its converter, for the code the source generator emits when an index key is made of it. It is not a check: it fails for an attribute that is
+    /// absent or that the converter does not read, which is a key that DynamoDB will reject.
     /// </summary>
     /// <typeparam name="T">The .NET type of the key.</typeparam>
     /// <typeparam name="TConverter">The converter of the key.</typeparam>
-    /// <param name="value">The key.</param>
-    /// <returns>The value, or <see langword="null"/> if the converter does not read it, which is a key that DynamoDB will reject.</returns>
+    /// <param name="item">A copy of the reader, positioned after the opening brace of the key.</param>
+    /// <param name="attributeName">The attribute, as UTF-8.</param>
+    /// <param name="value">The value, or the default when this fails.</param>
+    /// <returns><see langword="true"/> if the key has the attribute and the converter reads a value from it.</returns>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static object? ReadValue<T, TConverter>(AttributeValue value)
+    public static bool TryFindValue<T, TConverter>(DynamoDbReader item, ReadOnlySpan<byte> attributeName, [MaybeNullWhen(false)] out T value)
         where TConverter : IDynamoDbConverter<T>
     {
-        using var buffer = WireJson.Render(ref value, static (Utf8JsonWriter json, ref AttributeValue value) => AttributeValueConverter.Write(new DynamoDbWriter(json), value));
-        var reader = new DynamoDbReader(buffer.WrittenSpan);
-        try
+        while (item.TryReadAttributeName())
         {
-            return reader.ReadAttribute<T, TConverter>();
+            if (item.AttributeNameEquals(attributeName))
+            {
+                try
+                {
+                    value = item.ReadAttribute<T, TConverter>();
+                    return value is not null;
+                }
+                catch (Exception exception) when (DynamoDbMappingException.IsConversionFailure(exception))
+                {
+                    value = default;
+                    return false;
+                }
+            }
+
+            item.SkipAttributeValue();
         }
-        catch (Exception exception) when (DynamoDbMappingException.IsConversionFailure(exception))
-        {
-            return null;
-        }
+
+        value = default;
+        return false;
     }
 
     /// <summary>

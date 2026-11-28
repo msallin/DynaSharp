@@ -148,17 +148,18 @@ public sealed class StoreKeyInputsTests
     }
 
     [Test]
-    public async Task ToRequestJson_InputCutOffInOneKeyAndWholeInTheOther_HoldsNoKey()
+    public async Task ToRequestJson_InputCutOffInOneKeyAndWholeInTheOther_KeyGivesNothingOfIt()
     {
-        // Arrange
+        // Arrange (the whole one gives the timestamp back in UTC, which the value the key holds need not be)
         using var handler = new StubHandler();
         using var client = TestClient.Create(handler);
+        var state = ((CommandHandle)client.Table<TrackPoint>("Shop").Update(TrackPoint.Keys.Of(At, "p1"))).State!;
 
         // Act
-        var holds = ((CommandHandle)client.Table<TrackPoint>("Shop").Update(TrackPoint.Keys.Of(At, "p1"))).State!.Write.HeldKey;
+        var given = state.Write.HeldKey!.InputOf("At", state.KeyInputs.Values);
 
         // Assert
-        await Assert.That(holds).IsNull();
+        await Assert.That(given).IsNull();
     }
 
     [Test]
