@@ -211,6 +211,7 @@ DynaSharp.CreateTableCommand.WaitUntilActive(System.TimeSpan timeout) -> DynaSha
 DynaSharp.CreateTableResult
 DynaSharp.CreateTableResult.Created.get -> bool
 DynaSharp.CreateTableResult.Drift.get -> System.Collections.Generic.IReadOnlyList<DynaSharp.TableDrift!>!
+DynaSharp.CreateTableResult.StreamEnabled.get -> bool
 DynaSharp.CreateTableResult.Table.get -> DynaSharp.Requests.TableDescription!
 DynaSharp.CreateTableResult.TimeToLiveEnabled.get -> bool
 DynaSharp.Credentials.AssumeRoleCredentialsProvider
@@ -671,23 +672,21 @@ DynaSharp.Mapping.DynamoDbIndexInfo.Sparse.get -> bool
 DynaSharp.Mapping.DynamoDbKeyInput
 DynaSharp.Mapping.DynamoDbKeyInput.AttributeName.get -> string?
 DynaSharp.Mapping.DynamoDbKeyInput.ComputedFromAttributes.get -> System.Collections.Generic.IReadOnlyList<string!>?
-DynaSharp.Mapping.DynamoDbKeyInput.DynamoDbKeyInput(string! propertyName, string? attributeName, System.Collections.Generic.IReadOnlyList<string!>? computedFromAttributes = null, System.Func<object!, DynaSharp.AttributeValue>? toAttributeValue = null, bool isCutOff = false) -> void
+DynaSharp.Mapping.DynamoDbKeyInput.DynamoDbKeyInput(string! propertyName, string? attributeName, System.Collections.Generic.IReadOnlyList<string!>? computedFromAttributes = null, DynaSharp.Mapping.KeyValueWriter? write = null, bool isCutOff = false) -> void
 DynaSharp.Mapping.DynamoDbKeyInput.IsCutOff.get -> bool
 DynaSharp.Mapping.DynamoDbKeyInput.PropertyName.get -> string!
-DynaSharp.Mapping.DynamoDbKeyInput.ToAttributeValue.get -> System.Func<object!, DynaSharp.AttributeValue>?
+DynaSharp.Mapping.DynamoDbKeyInput.Write.get -> DynaSharp.Mapping.KeyValueWriter?
 DynaSharp.Mapping.DynamoDbKeyTemplate
 DynaSharp.Mapping.DynamoDbKeyTemplate.AttributeName.get -> string!
 DynaSharp.Mapping.DynamoDbKeyTemplate.CopyOf.get -> string?
 DynaSharp.Mapping.DynamoDbKeyTemplate.CopyOf.init -> void
-DynaSharp.Mapping.DynamoDbKeyTemplate.DynamoDbKeyTemplate(string! attributeName, string! text, bool isTableKey, System.Collections.Generic.IReadOnlyList<DynaSharp.Mapping.DynamoDbKeyInput!>! inputs, System.Func<object?[]!, string!>? format = null) -> void
-DynaSharp.Mapping.DynamoDbKeyTemplate.Format.get -> System.Func<object?[]!, string!>?
+DynaSharp.Mapping.DynamoDbKeyTemplate.DynamoDbKeyTemplate(string! attributeName, string! text, bool isTableKey, System.Collections.Generic.IReadOnlyList<DynaSharp.Mapping.DynamoDbKeyInput!>! inputs, DynaSharp.Mapping.KeyValueWriter? write = null) -> void
 DynaSharp.Mapping.DynamoDbKeyTemplate.Inputs.get -> System.Collections.Generic.IReadOnlyList<DynaSharp.Mapping.DynamoDbKeyInput!>!
 DynaSharp.Mapping.DynamoDbKeyTemplate.IsTableKey.get -> bool
-DynaSharp.Mapping.DynamoDbKeyTemplate.LosesValues.get -> bool
-DynaSharp.Mapping.DynamoDbKeyTemplate.LosesValues.init -> void
-DynaSharp.Mapping.DynamoDbKeyTemplate.Parse.get -> System.Func<DynaSharp.AttributeValue, object?[]?>?
+DynaSharp.Mapping.DynamoDbKeyTemplate.Parse.get -> DynaSharp.Mapping.KeyParser?
 DynaSharp.Mapping.DynamoDbKeyTemplate.Parse.init -> void
 DynaSharp.Mapping.DynamoDbKeyTemplate.Text.get -> string!
+DynaSharp.Mapping.DynamoDbKeyTemplate.Write.get -> DynaSharp.Mapping.KeyValueWriter?
 DynaSharp.Mapping.GlobalIndexKeyAttribute
 DynaSharp.Mapping.GlobalIndexKeyAttribute.GlobalIndexKeyAttribute(string! indexName) -> void
 DynaSharp.Mapping.GlobalIndexKeyAttribute.Include.get -> string![]?
@@ -713,11 +712,17 @@ DynaSharp.Mapping.IDynamoDbEntity<TSelf>.Info.get -> DynaSharp.Mapping.DynamoDbE
 DynaSharp.Mapping.IDynamoDbEntity<TSelf>.ReadVersion(TSelf entity) -> long
 DynaSharp.Mapping.IDynamoDbEntity<TSelf>.WriteKey(DynaSharp.Serialization.DynamoDbWriter writer, TSelf entity) -> void
 DynaSharp.Mapping.IKey
-DynaSharp.Mapping.IKey.ValueOf(string! propertyName) -> object?
+DynaSharp.Mapping.IKey.InputOf(string! propertyName, DynaSharp.Mapping.KeyInputValues! values) -> DynaSharp.Mapping.KeyInputValue?
 DynaSharp.Mapping.IKey.WriteKey(DynaSharp.Serialization.DynamoDbWriter writer) -> void
 DynaSharp.Mapping.IKey<TEntity>
+DynaSharp.Mapping.KeyInputValue
+DynaSharp.Mapping.KeyInputValue.As<T>() -> T
+DynaSharp.Mapping.KeyInputValues
+DynaSharp.Mapping.KeyInputValues.Of<T>(T value) -> DynaSharp.Mapping.KeyInputValue!
 DynaSharp.Mapping.KeyOnlyAttribute
 DynaSharp.Mapping.KeyOnlyAttribute.KeyOnlyAttribute() -> void
+DynaSharp.Mapping.KeyParser
+DynaSharp.Mapping.KeyValueWriter
 DynaSharp.Mapping.LocalIndexKeyAttribute
 DynaSharp.Mapping.LocalIndexKeyAttribute.Include.get -> string![]?
 DynaSharp.Mapping.LocalIndexKeyAttribute.Include.set -> void
@@ -3210,10 +3215,10 @@ static DynaSharp.Serialization.BoolConverter.Write(DynaSharp.Serialization.Dynam
 static DynaSharp.Serialization.ConverterChecks.Expect(DynaSharp.AttributeType actual, DynaSharp.AttributeType expected) -> void
 static DynaSharp.Serialization.ConverterChecks.ExpectDiscriminator(ref DynaSharp.Serialization.DynamoDbReader reader, System.ReadOnlySpan<byte> expected, string! entityType, string! attributeName) -> void
 static DynaSharp.Serialization.ConverterChecks.IsRefusedValue(System.ArgumentException! exception) -> bool
-static DynaSharp.Serialization.ConverterChecks.ReadValue<T, TConverter>(DynaSharp.AttributeValue value) -> object?
 static DynaSharp.Serialization.ConverterChecks.RefusedValue(System.ArgumentException! exception, string! entityType, string! propertyName, string! attributeName) -> System.ArgumentException!
 static DynaSharp.Serialization.ConverterChecks.ToAttributeValue<T, TConverter>(T value) -> DynaSharp.AttributeValue
 static DynaSharp.Serialization.ConverterChecks.TryFindString(DynaSharp.Serialization.DynamoDbReader item, System.ReadOnlySpan<byte> attributeName, out System.ReadOnlySpan<byte> text) -> bool
+static DynaSharp.Serialization.ConverterChecks.TryFindValue<T, TConverter>(DynaSharp.Serialization.DynamoDbReader item, System.ReadOnlySpan<byte> attributeName, out T value) -> bool
 static DynaSharp.Serialization.DateOnlyConverter.Read(ref DynaSharp.Serialization.DynamoDbReader reader, DynaSharp.AttributeType type) -> System.DateOnly
 static DynaSharp.Serialization.DateOnlyConverter.Write(DynaSharp.Serialization.DynamoDbWriter writer, System.DateOnly value) -> void
 static DynaSharp.Serialization.DateTimeConverter.Read(ref DynaSharp.Serialization.DynamoDbReader reader, DynaSharp.AttributeType type) -> System.DateTime
@@ -3397,6 +3402,8 @@ static DynaSharp.TransactionActionFailure.operator ==(DynaSharp.TransactionActio
 static DynaSharp.UpdateCommand<T>.implicit operator DynaSharp.Expressions.CommandHandle(DynaSharp.UpdateCommand<T> command) -> DynaSharp.Expressions.CommandHandle
 static DynaSharp.UpdateStep.implicit operator DynaSharp.Expressions.CommandHandle(DynaSharp.UpdateStep step) -> DynaSharp.Expressions.CommandHandle
 static DynaSharp.UpdateStep.implicit operator DynaSharp.TransactWriteCommand(DynaSharp.UpdateStep step) -> DynaSharp.TransactWriteCommand
+virtual DynaSharp.Mapping.KeyParser.Invoke(DynaSharp.Serialization.DynamoDbReader key, DynaSharp.Mapping.KeyInputValues! values, System.Span<DynaSharp.Mapping.KeyInputValue?> parsed) -> bool
+virtual DynaSharp.Mapping.KeyValueWriter.Invoke(DynaSharp.Serialization.DynamoDbWriter writer, System.ReadOnlySpan<DynaSharp.Mapping.KeyInputValue!> values) -> void
 ~override DynaSharp.ContinuationToken.Equals(object obj) -> bool
 ~override DynaSharp.TransactionActionFailure.Equals(object obj) -> bool
 ~override DynaSharp.TransactionActionFailure.ToString() -> string
