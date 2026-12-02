@@ -132,9 +132,9 @@ await shop.CreateTable()
 
 Without an `Including`, such a table has string keys and no index. Either start gives the same table for the same entities.
 
-`.Stream(StreamViewType.NewImage)` for a table it creates and `.TimeToLive("ExpiresAt")` for an attribute that no entity declares go on the same chain. [Streams](streams.md) says how to read the stream. An entity with a [`[TimeToLive]`](entities.md#time-to-live) property needs no `.TimeToLive(...)`: `CreateTable()` turns time to live on for it, and so does an `Including` of it, while `.TimeToLive(...)` replaces what the entities declare. Two entities that declare different attributes throw `ArgumentException` at `Including`, since a table has time to live on one.
+`.Stream(StreamViewType.NewImage)` and `.TimeToLive("ExpiresAt")`, for an attribute that no entity declares, go on the same chain, and with `IfNotExists()` they also turn the stream and time to live on over a table that exists without them, which implies the wait, see [A table that exists](#a-table-that-exists). [Streams](streams.md) says how to read the stream. An entity with a [`[TimeToLive]`](entities.md#time-to-live) property needs no `.TimeToLive(...)`: `CreateTable()` turns time to live on for it, and so does an `Including` of it, while `.TimeToLive(...)` replaces what the entities declare. Two entities that declare different attributes throw `ArgumentException` at `Including`, since a table has time to live on one.
 
-The result is a `CreateTableResult`: `Table` is the description after the call, `Created` says whether this call created the table, `TimeToLiveEnabled` whether this call turned time to live on, and `Drift` how a table that `IfNotExists()` found differs from what the command declares, see [A table that exists](#a-table-that-exists).
+The result is a `CreateTableResult`: `Table` is the description after the call, `Created` says whether this call created the table, `TimeToLiveEnabled` and `StreamEnabled` whether this call turned time to live and the stream on, and `Drift` how a table that `IfNotExists()` found differs from what the command declares, see [A table that exists](#a-table-that-exists).
 
 A chain that leaves out an entity that declares the same table, in this project or in one it references, is the warning [`DYNA240`](diagnostics.md#commands), whose code fix adds the missing `Including<T>()` calls. It checks the chain as written, also one that a method returns; a command kept in a variable or passed to a method of your own is not checked.
 
@@ -167,13 +167,13 @@ await invoices.CreateTable().IfNotExists().WaitUntilActive().SendAsync(ct);
 
 `IfNotExists()` describes the table first, and a table it finds ends the create there. It then checks that table against what the command declares, from the description it already has, so the check costs no call.
 
-- **Permissions.** Over a table that exists, a role needs `dynamodb:DescribeTable` and no `dynamodb:CreateTable`, and no failed call shows in CloudTrail. Creating the table takes both.
+- **Permissions.** Over a table that exists, a role needs `dynamodb:DescribeTable` and no `dynamodb:CreateTable`, and no failed call shows in CloudTrail. Creating the table takes both, and turning time to live or a stream on, below, takes more.
 - **A key that differs throws.** Another partition or sort key attribute, a sort key on one side only, or a key attribute of another type where both sides know it, is an `InvalidOperationException` that names the table, the key the command expects and the key it found, before any wait or time to live. Every read and write of the entities would fail on that table with a `ValidationException`, and DynamoDB cannot change the key of a table, so a deploy should stop there: give the entities a table of their own, or create a new one and move the items. A table opened without a model, `client.Table(name, "pk", "sk")`, knows its key names and not their types, so only the names count.
-- **Drift is reported.** What lets part of the code work does not throw: an index the entities declare that the table lacks, or has with other keys or as the other kind, or with another projection than they declare (`ALL` without `Include`; a projection without the discriminator, `_type` or the name the entity gives it, is named first, since a typed read then finds nothing), time to live on another attribute than the one asked for, and, with `.Stream(...)` on the chain, a stream that is off or of another view. Each is a `TableDrift` in `result.Drift`, with its `Kind`, the `IndexName` where it is about an index, and a `Description` that names what the command expects and what the table has. The client also logs them once as a warning (event 14, see [Observability](observability.md#logs)), or throws them with `FailOnDrift()`, below.
-- **Changes.** The command changes nothing about a table it finds unless time to live is asked for, by `TimeToLive` on the chain or a `[TimeToLive]` of an entity. Time to live that is off is turned on, which takes `dynamodb:DescribeTimeToLive` and `dynamodb:UpdateTimeToLive` and is no drift. Time to live on another attribute is left on, since moving it takes two changes an hour apart, and is drift.
+- **Drift is reported.** What lets part of the code work does not throw: an index the entities declare that the table lacks, or has with other keys or as the other kind, or with another projection than they declare (`ALL` without `Include`; a projection without the discriminator, `_type` or the name the entity gives it, is named first, since a typed read then finds nothing), time to live on another attribute than the one asked for, and, with `.Stream(...)` on the chain, a stream of another view. Each is a `TableDrift` in `result.Drift`, with its `Kind`, the `IndexName` where it is about an index, and a `Description` that names what the command expects and what the table has. The client also logs them once as a warning (event 14, see [Observability](observability.md#logs)), or throws them with `FailOnDrift()`, below.
+- **Changes.** The command changes nothing about a table it finds unless time to live or a stream is asked for, by `TimeToLive` or `Stream` on the chain or a `[TimeToLive]` of an entity. Time to live that is off is turned on, which takes `dynamodb:DescribeTimeToLive` and `dynamodb:UpdateTimeToLive` and is no drift. Time to live on another attribute is left on, since moving it takes two changes an hour apart, and is drift. A stream that is off is turned on with `UpdateTable`, which takes `dynamodb:UpdateTable` and is no drift; the table is `UPDATING` for a moment, so the command waits before and after, and `result.Table` names the new stream in `LatestStreamArn`. A stream of another view is left on, since another view ends the stream and starts one with a new ARN that other code may read, and is drift. Instances that start together each find the stream off, and the one whose update DynamoDB refuses looks again and takes the stream of the other one.
 - **What is not drift.** An index, an attribute, a stream or time to live that the table has and the command does not ask for: other code may use them.
-- **The wait.** `WaitUntilActive()` waits for every global index the entities declare, so over a table that lacks one it fails within seconds with a `TableDriftException` that lists the index, with or without `FailOnDrift()`: no wait adds it, so it is no timeout. [Adding an index](#adding-an-index) says how to add it.
-- **Timeouts.** `WaitUntilActive(timeout)` bounds the wait and nothing else: not the calls before it, and not `TimeToLive` after it. `Timeout(timeout)` bounds the whole command, see below.
+- **The wait.** `WaitUntilActive()` waits for every global index the entities declare, so over a table that lacks one it fails within seconds with a `TableDriftException` that lists the index, with or without `FailOnDrift()`: no wait adds it, so it is no timeout. [Adding an index](#adding-an-index) says how to add it. Turning time to live or a stream on implies that wait, with a default of five minutes.
+- **Timeouts.** `WaitUntilActive(timeout)` bounds each wait and nothing else: not the calls before it, and not the `UpdateTable` of the stream or `TimeToLive` after it. The wait after the stream was turned on gets the timeout again. `Timeout(timeout)` bounds the whole command, see below.
 
 A program acts on drift where it can, and says so where it cannot:
 
@@ -194,9 +194,9 @@ A start that must stop on a table that does not fit, such as an index the code q
 await orders.CreateTable().Including<Customer>().IfNotExists().FailOnDrift().WaitUntilActive().SendAsync(ct);
 ```
 
-`FailOnDrift()` implies `IfNotExists()`. Drift of an index or a stream throws before the wait and before time to live, so nothing changed; time to live on another attribute is found once the table is active, and is left as it is.
+`FailOnDrift()` implies `IfNotExists()`. Drift of an index or of a stream of another view throws before the wait and before anything is turned on, so nothing changed; time to live on another attribute is found once the table is active, and is left as it is, while a stream the command turned on before that look stays on.
 
-A missing global index goes in with `UpdateTable`, see [Adding an index](#adding-an-index). A missing local index, which only a new table can have, and an index with other keys or another projection need a decision: a new table, or a global index deleted and created again while the code that queries it waits. A stream goes on with `StreamSpecification` of `UpdateTable`, and time to live moves with `UpdateTimeToLive`, off and then on for the new attribute. A test that pins the schema asserts that `Drift` is empty.
+A missing global index goes in with `UpdateTable`, see [Adding an index](#adding-an-index). A missing local index, which only a new table can have, and an index with other keys or another projection need a decision: a new table, or a global index deleted and created again while the code that queries it waits. A stream of another view is turned off and on again with `StreamSpecification` of `UpdateTable` when nothing reads the old one, and time to live moves with `UpdateTimeToLive`, off and then on for the new attribute. A test that pins the schema asserts that `Drift` is empty.
 
 A program that must not hang at its start gives the whole command a bound:
 
@@ -208,7 +208,7 @@ await orders.CreateTable()
     .SendAsync(ct);
 ```
 
-`Timeout` covers the look, the create, the wait and time to live, and throws a `TimeoutException` that names the table and the step, where a token on a timer gives a bare `OperationCanceledException`. A wait that runs out first throws its `TableNotActiveException`, a `TimeoutException` whose message starts with the index that held it up, or with the table when no index did. A table that DynamoDB accepted stays after a timeout, and the next start goes on from there.
+`Timeout` covers the look, the create, the waits, the stream and time to live, and throws a `TimeoutException` that names the table and the step, where a token on a timer gives a bare `OperationCanceledException`. A wait that runs out first throws its `TableNotActiveException`, a `TimeoutException` whose message starts with the index that held it up, or with the table when no index did. A table that DynamoDB accepted stays after a timeout, and the next start goes on from there.
 
 ### Describing a table within a time
 
@@ -230,7 +230,7 @@ catch (TimeoutException timeout)
 
 ## Adding an index
 
-The indexes and `.Stream(...)` of `CreateTable()` apply only to a table it creates. To add an index to a table that exists, keep this order:
+The indexes of `CreateTable()` apply only to a table it creates. To add an index to a table that exists, keep this order:
 
 ```csharp
 var declared = orders.CreateTable().ToRequest();
@@ -253,14 +253,15 @@ if (table.GlobalSecondaryIndexes.All(index => index.IndexName != added.IndexName
 await orders.CreateTable()
     .IfNotExists()
     .WaitUntilActive(TimeSpan.FromHours(2))
+    .Stream(StreamViewType.NewAndOldImages)
     .TimeToLive("ExpiresAt")
     .SendAsync(ct);
 ```
 
 1. `CreateTable().IfNotExists()` without a wait creates a missing table with all its indexes and leaves one that exists alone.
 2. `shop` has no entity, so its wait takes what the table lists, and `UpdateTable` needs an active table. A typed wait here would wait for the index that is not there yet, until its timeout.
-3. `UpdateTableAsync`, from `DynaSharp.Requests`, adds one index per call, and `AttributeDefinitions` holds the keys of that index. A second index is a call of its own after the wait on `shop`. So is a stream on a table that exists, with `StreamSpecification`, before the wait of step 4, because it puts the table back into updating.
-4. Only now does a typed wait end, once DynamoDB lists the index, has allocated it and has backfilled it. The allocation takes minutes on any table, often more than the default of five, and the backfill as long as the table is large, so give the wait half an hour for a small table and more for a large one. Every `TimeToLive` implies that wait, with a default of five minutes, which is why it comes last.
+3. `UpdateTableAsync`, from `DynaSharp.Requests`, adds one index per call, and `AttributeDefinitions` holds the keys of that index. A second index is a call of its own after the wait on `shop`.
+4. Only now does a typed wait end, once DynamoDB lists the index, has allocated it and has backfilled it. The allocation takes minutes on any table, often more than the default of five, and the backfill as long as the table is large, so give the wait half an hour for a small table and more for a large one. `.Stream(...)` and `.TimeToLive(...)` imply that wait, with a default of five minutes, which is why they come last: on step 1 they would end it within seconds with a `TableDriftException`, because the table does not list the index yet.
 
 `UpdateTable` of a table that is updating throws `ResourceInUseException`. Several instances can each run this: one that loses the race catches it, and the `ValidationException` of an index that got there first, and goes on to the typed wait. A backfill finds the items that hold the attributes of the index; an older item enters it when a write gives it them, see [Changing a model](migrating.md#changing-a-model).
 

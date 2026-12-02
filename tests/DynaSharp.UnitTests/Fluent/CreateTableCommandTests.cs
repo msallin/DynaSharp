@@ -843,7 +843,7 @@ public sealed partial class CreateTableCommandTests
 
         // Assert
         await Assert.That((failure.Message, failure.InnerException is OperationCanceledException)).IsEqualTo((
-            "The CreateTable of Shop did not end within its timeout of 00:01:00: it was waiting for the table to become active. A table DynamoDB accepted stays, and sending the command again with IfNotExists() goes on from there.",
+            "The CreateTable of Shop did not end within its timeout of 00:01:00: it was waiting for the table to become active. A table or a stream DynamoDB accepted stays, and sending the command again with IfNotExists() goes on from there.",
             true));
     }
 
@@ -1612,20 +1612,6 @@ public sealed partial class CreateTableCommandTests
             }
             """;
         await Assert.That(JsonComparer.Differences(Expected, handler.Requests.Single().BodyText)).IsEqualTo(string.Empty);
-    }
-
-    [Test]
-    public async Task SendAsync_StreamAndIfNotExistsOnAnExistingTable_LeavesItsStreamAlone()
-    {
-        // Arrange (a stream applies to a table this command creates)
-        using var handler = new StubHandler(_ => StubResponse.Json(Active));
-        using var client = TestClient.Create(handler);
-
-        // Act
-        await client.Table("Shop", "pk").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists().SendAsync();
-
-        // Assert
-        await Assert.That(handler.Requests.Single().Operation).IsEqualTo("DescribeTable");
     }
 
     [Test]

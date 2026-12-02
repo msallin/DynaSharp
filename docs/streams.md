@@ -8,7 +8,7 @@ This reads a stream in one process, and is no consumer. Nothing stores how far a
 
 ## Turning a stream on
 
-On a table that `CreateTable()` creates, `.Stream(...)` turns a stream on, and its view says what a record holds: `NewImage`, `OldImage`, `NewAndOldImages` or `KeysOnly`.
+`.Stream(...)` of `CreateTable()` turns a stream on, and its view says what a record holds: `NewImage`, `OldImage`, `NewAndOldImages` or `KeysOnly`. With `IfNotExists()` it does so on a table that exists without a stream too.
 
 ```csharp
 var created = await orders.CreateTable()
@@ -23,24 +23,9 @@ string? streamArn = created.Table.LatestStreamArn;
 
 `LatestStreamArn` of the table description names the stream, and a reader by ARN needs nothing else; [a reader of the table](#reading-the-stream-of-a-table) looks it up itself. It names the last stream the table had, also one that was switched off since, so `StreamSpecification` says whether it is on.
 
-`IfNotExists()` leaves a table that exists as it is, its stream included. For that table, `UpdateTableAsync` of `DynaSharp.Requests` turns the stream on, and the wait after it gives the new ARN:
+Over a table that exists without a stream, the same command turns it on with `UpdateTable`, which takes `dynamodb:UpdateTable`. DynamoDB takes that on an active table only, so `.Stream(...)` implies `WaitUntilActive()`, and the command waits again after the change, so `created.Table.LatestStreamArn` names the new stream there too, and `created.StreamEnabled` says that this call turned it on. A table whose stream is on with that view is left as it is.
 
-```csharp
-var table = await shop.WaitUntilActiveAsync(ct);
-if (table.StreamSpecification?.StreamEnabled != true)
-{
-    await client.UpdateTableAsync(new UpdateTableRequest
-    {
-        TableName = "Shop",
-        StreamSpecification = new StreamSpecification { StreamEnabled = true, StreamViewType = StreamViewType.NewAndOldImages },
-    }, ct);
-    table = await shop.WaitUntilActiveAsync(ct);
-}
-
-var streamArn = table.LatestStreamArn!;
-```
-
-A table has one stream at a time. Another view takes turning the stream off and on again, which starts a new stream with a new ARN, and the records of the old one stay readable for 24 hours.
+A table has one stream at a time. Another view takes turning the stream off and on again, which starts a new stream with a new ARN, and the records of the old one stay readable for 24 hours. So the command leaves a stream of another view as it is, and reports it as a `StreamDiffers` in `created.Drift`, see [A table that exists](tables.md#a-table-that-exists).
 
 ## Creating the client
 

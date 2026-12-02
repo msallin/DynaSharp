@@ -122,7 +122,7 @@ public sealed class CreateTableCommand
     /// That needs an active table, which a table opened without an entity waits for, because it declares nothing: <c>client.Table(name, "pk", "sk").WaitUntilActiveAsync()</c>. Then this wait follows the backfill.
     /// </para>
     /// <para>
-    /// The timeout bounds the wait and nothing else, so the calls before it and time to live after it take their own time. <see cref="Timeout(TimeSpan)"/> bounds all of it and names the table when it runs out, where a
+    /// The timeout bounds each wait and nothing else, so the calls before it, and turning the stream and time to live on after it, take their own time; the wait after the stream was turned on gets it again. <see cref="Timeout(TimeSpan)"/> bounds all of it and names the table when it runs out, where a
     /// <see cref="CancellationToken"/> on a timer gives a bare <see cref="TaskCanceledException"/> or <see cref="OperationCanceledException"/>, with no table and no index named.
     /// </para>
     /// </remarks>
@@ -137,9 +137,29 @@ public sealed class CreateTableCommand
     }
 
     /// <summary>
-    /// Gives the table a stream, which <see cref="ToRequest"/> shows. It applies to a table this command creates: with <see cref="IfNotExists"/>, the stream of a table that exists stays untouched, and one that is off or
-    /// of another view is a <see cref="TableDriftKind.StreamDiffers"/> in <see cref="CreateTableResult.Drift"/>. Change it with <c>UpdateTable</c> in <c>DynaSharp.Requests</c>.
+    /// Gives the table a stream, which <see cref="ToRequest"/> shows, and with <see cref="IfNotExists"/> turns it on over a table that exists without one, which implies <see cref="WaitUntilActive()"/>. A stream of
+    /// another view stays, as a <see cref="TableDriftKind.StreamDiffers"/> in <see cref="CreateTableResult.Drift"/>.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A table that exists.</b> A table <see cref="IfNotExists"/> finds with this stream on is left as it is. One without a stream gets it from <c>UpdateTable</c> with a <c>StreamSpecification</c>, which DynamoDB
+    /// takes on an active table only. So it implies <see cref="WaitUntilActive()"/>, with the five minutes of that method unless <see cref="WaitUntilActive(TimeSpan)"/> gave another timeout, and with all its rules:
+    /// a wait that runs out throws <see cref="TableNotActiveException"/> and leaves the stream off, and so does the <see cref="TableDriftException"/> of a table without a global index this command declares. So a
+    /// program that adds an index to a table that exists calls this after it added the index. The table is <c>UPDATING</c> after the change, so the command waits again, and
+    /// <see cref="CreateTableResult.Table"/> is the active table, whose <c>LatestStreamArn</c> names the new stream. <see cref="CreateTableResult.StreamEnabled"/> says whether this call turned it on. Time to live comes after.
+    /// </para>
+    /// <para>
+    /// <b>Another view.</b> A table with a stream of another view is left as it is, with a <see cref="TableDriftKind.StreamDiffers"/>: another view ends the stream and starts one with a new ARN, which other code may read,
+    /// a decision this command does not take. Turn it off and on again with <c>UpdateTable</c> in <c>DynaSharp.Requests</c> when nothing reads it.
+    /// </para>
+    /// <para>
+    /// <b>Instances that start together.</b> DynamoDB answers the <c>UpdateTable</c> of the one that comes second with a <see cref="ValidationException"/> or a <see cref="ResourceInUseException"/>. The command then looks
+    /// again and takes a stream that is on for success, of this view or, as drift, of another. Otherwise that exception surfaces.
+    /// </para>
+    /// <para>
+    /// <b>Permissions.</b> Turning the stream on takes <c>dynamodb:UpdateTable</c>, and <c>dynamodb:DescribeTable</c> for the waits. A table that has this stream on takes neither.
+    /// </para>
+    /// </remarks>
     /// <param name="view">What a record of the stream holds.</param>
     /// <returns>This command.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="view"/> is no view, which DynamoDB would refuse, and this call finds out before a table is created.</exception>
@@ -163,7 +183,7 @@ public sealed class CreateTableCommand
     /// <para>
     /// It needs an active table, so it implies <see cref="WaitUntilActive()"/>, with the five minutes of that method unless <see cref="WaitUntilActive(TimeSpan)"/> gave another timeout, and with all its rules: a wait that runs out
     /// throws <see cref="TableNotActiveException"/> and leaves time to live as it was, and so does the <see cref="TableDriftException"/> of a table <see cref="IfNotExists"/> found without a global index this command declares. So a program that adds an index to a table
-    /// that exists calls this after it added the index.
+    /// that exists calls this after it added the index. A stream that <see cref="Stream"/> turns on comes first.
     /// </para>
     /// <para>
     /// Then <c>DescribeTimeToLive</c> looks, and <c>ENABLED</c> or <c>ENABLING</c> on this attribute ends it. <c>ENABLED</c> or <c>ENABLING</c> on another attribute ends it too, and changes nothing: it is a
@@ -211,14 +231,14 @@ public sealed class CreateTableCommand
     /// <see cref="SendAsync"/> throws a <see cref="TimeoutException"/> that names the table, the timeout and the step it was at.
     /// </summary>
     /// <remarks>
-    /// The bound covers the look of <see cref="IfNotExists"/>, the <c>CreateTable</c> with its retries, the wait of <see cref="WaitUntilActive()"/>, and turning time to live on. The call in flight is
+    /// The bound covers the look of <see cref="IfNotExists"/>, the <c>CreateTable</c> with its retries, the waits of <see cref="WaitUntilActive()"/>, and turning the stream and time to live on. The call in flight is
     /// cancelled, where a token of the caller on a timer gives a bare <see cref="OperationCanceledException"/>.
     /// </remarks>
     /// <remarks>
     /// <para>
-    /// The time runs on <see cref="DynamoDbClientOptions.TimeProvider"/> of the client. A table that DynamoDB accepted stays accepted, so a timeout after the create leaves the table behind, and sending the command again with
+    /// The time runs on <see cref="DynamoDbClientOptions.TimeProvider"/> of the client. A table, or a stream, that DynamoDB accepted stays accepted, so a timeout after the create leaves the table behind, and one after the stream was turned on leaves it on, and sending the command again with
     /// <see cref="IfNotExists"/> goes on from there. The bound of <see cref="WaitUntilActive(TimeSpan)"/> still applies inside it, and a wait that runs out first throws its <see cref="TableNotActiveException"/>, which names the
-    /// index it waited for. This adds no wait: without <see cref="WaitUntilActive()"/> or time to live, it bounds the calls alone. A <see cref="DynamoDbClientOptions.AttemptTimeout"/> of a call is its own and still throws its
+    /// index it waited for. This adds no wait: without <see cref="WaitUntilActive()"/>, time to live or a stream to turn on, it bounds the calls alone. A <see cref="DynamoDbClientOptions.AttemptTimeout"/> of a call is its own and still throws its
     /// own <see cref="TimeoutException"/>.
     /// </para>
     /// <para>
@@ -237,24 +257,24 @@ public sealed class CreateTableCommand
 
     /// <summary>
     /// Treats a table that exists as success: <c>DescribeTable</c> goes first, and a table it finds ends the create there, with its description and without a <c>CreateTable</c>, which is what makes a create at the start
-    /// of a program safe to repeat. The table it finds is checked against what the command declares. <see cref="TimeToLive(string)"/> on the chain still goes on, and can change the table.
+    /// of a program safe to repeat. The table it finds is checked against what the command declares. <see cref="Stream"/> and <see cref="TimeToLive(string)"/> on the chain still go on, and can change the table.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>What it checks.</b> The description it already has holds the schema, so the check takes no call. A key of the table that differs from the key of the command throws an <see cref="InvalidOperationException"/>
-    /// that names the table, the key it expects and the key it found, before any wait or time to live: another partition or sort key attribute, a sort key the command has and the table lacks or the other way round,
+    /// that names the table, the key it expects and the key it found, before any wait or change: another partition or sort key attribute, a sort key the command has and the table lacks or the other way round,
     /// or a key attribute of another type where both sides know it. That table fails every read and write of the entities with a <see cref="ValidationException"/>, and DynamoDB cannot change the key of a table,
     /// so a deploy should stop there. A table opened without an entity, <c>client.Table(name, "pk", "sk")</c>, knows its key names and not their types, so only the names count.
     /// </para>
     /// <para>
     /// What lets part of the code work is no exception, unless <see cref="FailOnDrift"/> asks for one, but <see cref="CreateTableResult.Drift"/>, which the command also logs once as a warning: an index the entities declare that the table lacks, or has with other keys
-    /// or as the other kind or with another projection, time to live on another attribute than the one asked for, and, with <see cref="Stream"/> on the chain, a stream that is off or of another view. The command changes none of it, as the indexes
-    /// and the stream of a command reach only a table it creates: a global index goes in with <c>UpdateTable</c>, and a local one only with a new table. What the table has beyond the command, such as an index or
+    /// or as the other kind or with another projection, time to live on another attribute than the one asked for, and, with <see cref="Stream"/> on the chain, a stream of another view. The command changes none of it: the indexes
+    /// of a command reach only a table it creates, as a global index goes in with <c>UpdateTable</c> and a local one only with a new table, and another view would start a new stream. Time to live and a stream that are off are no drift: the command turns them on. What the table has beyond the command, such as an index or
     /// time to live it does not ask for, is no drift, since other code may use it. A table that is still being created is success with that status. A <see cref="WaitUntilActive()"/> still fails over a table that
     /// lacks a global index this command declares. <see cref="CreateTableResult.Created"/> says whether the table was found.
     /// </para>
     /// <para>
-    /// <b>Permissions.</b> A table that exists takes <c>dynamodb:DescribeTable</c> alone, unless <see cref="TimeToLive(string)"/> adds its own, so a role that may not create tables gets through, and no failed call shows in CloudTrail or in error metrics. Creating a table takes
+    /// <b>Permissions.</b> A table that exists takes <c>dynamodb:DescribeTable</c> alone, unless <see cref="TimeToLive(string)"/> adds its own, or <see cref="Stream"/> adds <c>dynamodb:UpdateTable</c> over a table without a stream, so a role that may not create tables gets through, and no failed call shows in CloudTrail or in error metrics. Creating a table takes
     /// <c>dynamodb:CreateTable</c> as well, and <c>dynamodb:DescribeTable</c> is needed for that too: the look comes first, and any error of it other than a missing table surfaces, so a role without it gets
     /// <see cref="AccessDeniedException"/> and creates nothing. With <see cref="WaitUntilActive()"/>, a first look that already shows the table and its indexes active returns without another call.
     /// </para>
@@ -285,8 +305,8 @@ public sealed class CreateTableCommand
     /// command returns and logs the drift, since part of the code can work, and a program checks <see cref="CreateTableResult.Drift"/> itself. <see cref="IfNotExists"/> says what counts as drift.
     /// </para>
     /// <para>
-    /// <b>What it leaves.</b> Drift of an index or a stream is found from the first look, so the command throws before it waits or turns time to live on. Time to live on another attribute is found only once the table
-    /// is active, and then the command throws without changing it. A table this call creates has no drift.
+    /// <b>What it leaves.</b> Drift of an index or a stream of another view is found from the first look, so the command throws before it waits or turns anything on. Time to live on another attribute is found only once the
+    /// table is active, and then the command throws without changing it, while a stream it turned on before that stays on. A table this call creates has no drift.
     /// </para>
     /// </remarks>
     /// <example>
@@ -328,21 +348,24 @@ public sealed class CreateTableCommand
     }
 
     /// <summary>
-    /// Creates the table (<c>CreateTable</c>). Creation is asynchronous: without <see cref="WaitUntilActive()"/> or time to live, of <see cref="TimeToLive(string)"/> or of a <see cref="TimeToLiveAttribute"/> of an entity, which implies it, the table is normally <c>CREATING</c> when this returns.
+    /// Creates the table (<c>CreateTable</c>). Creation is asynchronous: without <see cref="WaitUntilActive()"/>, or time to live, of <see cref="TimeToLive(string)"/> or of a <see cref="TimeToLiveAttribute"/> of an entity, or a stream to turn on, which imply it, the table is normally <c>CREATING</c> when this returns.
     /// </summary>
-    /// <param name="cancellationToken">Cancels the call, and the wait. A table DynamoDB accepted stays accepted, so a cancelled wait leaves a table behind.</param>
+    /// <param name="cancellationToken">Cancels the call, and the wait. A table or a stream DynamoDB accepted stays accepted, so a cancelled wait leaves a table behind, with the stream on once it was turned on.</param>
     /// <returns>
     /// The table and what this call did: <see cref="CreateTableResult.Table"/> is the new description, the active one with <see cref="WaitUntilActive()"/>, or the existing one with <see cref="IfNotExists"/>, which is
-    /// what the first look found; <see cref="CreateTableResult.Created"/> and <see cref="CreateTableResult.TimeToLiveEnabled"/> say whether this call created the table and turned time to live on, and
-    /// <see cref="CreateTableResult.Drift"/> how a table it found differs from what it declares.
+    /// what the first look found, or the active one after the command turned its stream on; <see cref="CreateTableResult.Created"/>, <see cref="CreateTableResult.TimeToLiveEnabled"/> and
+    /// <see cref="CreateTableResult.StreamEnabled"/> say whether this call created the table and turned time to live and the stream on, and <see cref="CreateTableResult.Drift"/> how a table it found differs from what it declares.
     /// </returns>
     /// <exception cref="ObjectDisposedException">The client is disposed.</exception>
-    /// <exception cref="ResourceInUseException">A table of that name exists and <see cref="IfNotExists"/> was not called, or it is being deleted, which <see cref="IfNotExists"/> does not cover.</exception>
+    /// <exception cref="ResourceInUseException">
+    /// A table of that name exists and <see cref="IfNotExists"/> was not called, or it is being deleted, which <see cref="IfNotExists"/> does not cover. Or DynamoDB refused to turn the stream on because the table was being
+    /// changed, and the stream was still off at the look after.
+    /// </exception>
     /// <exception cref="AccessDeniedException">The role lacks a permission of the calls this makes, which <see cref="IfNotExists"/> lists.</exception>
     /// <exception cref="LimitExceededException">The account has too many tables, or creates or deletes tables too fast.</exception>
-    /// <exception cref="ValidationException">DynamoDB rejects the request, for example because the name is malformed or the table has too many indexes, or time to live cannot be turned on, as within the hour after a change of it.</exception>
+    /// <exception cref="ValidationException">DynamoDB rejects the request, for example because the name is malformed or the table has too many indexes, or time to live cannot be turned on, as within the hour after a change of it, or the stream cannot be turned on and was still off at the look after.</exception>
     /// <exception cref="TableDriftException">
-    /// With <see cref="FailOnDrift"/>, the table <see cref="IfNotExists"/> found differs from what the command declares. Or, with <see cref="WaitUntilActive()"/> or <see cref="TimeToLive(string)"/>, the table did not
+    /// With <see cref="FailOnDrift"/>, the table <see cref="IfNotExists"/> found differs from what the command declares. Or, with <see cref="WaitUntilActive()"/>, <see cref="TimeToLive(string)"/> or a stream to turn on, the table did not
     /// list a global index this command declares, which ends the wait early. <see cref="TableDriftException.Drift"/> lists how.
     /// </exception>
     /// <exception cref="InvalidOperationException">
@@ -350,7 +373,7 @@ public sealed class CreateTableCommand
     /// key. Nothing waits and nothing changes then.
     /// </exception>
     /// <exception cref="TableNotActiveException">
-    /// The table or an index of it was not active in time, with <see cref="WaitUntilActive()"/> or <see cref="TimeToLive(string)"/>. The message and <see cref="TableNotActiveException.PendingIndex"/> name the index.
+    /// The table or an index of it was not active in time, with <see cref="WaitUntilActive()"/>, <see cref="TimeToLive(string)"/> or a stream to turn on. The message and <see cref="TableNotActiveException.PendingIndex"/> name the index.
     /// </exception>
     /// <exception cref="TimeoutException">
     /// The command ran out of <see cref="Timeout(TimeSpan)"/>, with a message that names the table, the timeout and the step, and the <see cref="OperationCanceledException"/> of the call in flight inside it. Or a call ran out of
@@ -379,7 +402,7 @@ public sealed class CreateTableCommand
                 throw new OperationCanceledException(exception.Message, exception, cancellationToken);
             }
 
-            throw new TimeoutException($"The CreateTable of {_table.Name} did not end within its timeout of {bound}: it was {progress.Step}. A table DynamoDB accepted stays, and sending the command again with IfNotExists() goes on from there.", exception);
+            throw new TimeoutException($"The CreateTable of {_table.Name} did not end within its timeout of {bound}: it was {progress.Step}. A table or a stream DynamoDB accepted stays, and sending the command again with IfNotExists() goes on from there.", exception);
         }
     }
 
@@ -397,17 +420,43 @@ public sealed class CreateTableCommand
         var (description, created) = existing is null ? await CreateAsync(cancellationToken).ConfigureAwait(false) : (existing, false);
 
         // A table this call created is what it declares. One it found is compared before anything waits for it or changes it, so a key that does not fit throws first.
-        var drift = created ? [] : Check(description!);
+        StreamViewType? streamToEnable = null;
+        var drift = created ? [] : Check(description!, out streamToEnable);
         ThrowOnDrift(drift);
         var declared = _schema.GlobalIndexNames;
         var timeToLive = _timeToLive ?? _schema.TimeToLiveAttributeName;
-        var timeout = _activeTimeout ?? (timeToLive is null ? null : TableAdministration.DefaultActiveTimeout);
+        var timeout = _activeTimeout ?? (timeToLive is null && streamToEnable is null ? null : TableAdministration.DefaultActiveTimeout);
         if (timeout is { } bound && (existing is null || !TableAdministration.IsActive(existing, declared)))
         {
             progress?.At("waiting for the table to become active");
 
             // The create sent every declared index, and a table that exists gets one only from an UpdateTable sent before this command, so an index still not listed after the catch-up will not be.
             description = await TableAdministration.WaitUntilActiveAsync(_table, declared, bound, drift, cancellationToken).ConfigureAwait(false);
+        }
+
+        var streamEnabled = false;
+        if (streamToEnable is { } view)
+        {
+            // Another instance may have turned the stream on while this one waited, and an UpdateTable would only be refused.
+            if (description!.StreamSpecification is { StreamEnabled: true } found)
+            {
+                AddOtherView(drift, found.StreamViewType == view ? null : found.StreamViewType, view);
+            }
+            else
+            {
+                progress?.At("turning the stream on");
+                var outcome = await TableAdministration.EnsureStreamAsync(_table, view, cancellationToken).ConfigureAwait(false);
+                streamEnabled = outcome.TurnedOn;
+                description = outcome.Table;
+                AddOtherView(drift, outcome.OtherView, view);
+
+                // The table is UPDATING for a moment, and DynamoDB takes time to live, as any change, on an active table only.
+                if (!TableAdministration.IsActive(description, declared))
+                {
+                    progress?.At("waiting for the table to become active");
+                    description = await TableAdministration.WaitUntilActiveAsync(_table, declared, timeout!.Value, drift, cancellationToken).ConfigureAwait(false);
+                }
+            }
         }
 
         progress?.At("turning time to live on");
@@ -431,7 +480,7 @@ public sealed class CreateTableCommand
         }
 
         progress?.At("describing the table");
-        return new CreateTableResult(description ?? await TableAdministration.DescribeAsync(_table, cancellationToken).ConfigureAwait(false), created, timeToLiveEnabled, drift);
+        return new CreateTableResult(description ?? await TableAdministration.DescribeAsync(_table, cancellationToken).ConfigureAwait(false), created, timeToLiveEnabled, streamEnabled, drift);
     }
 
     private void ThrowOnDrift(List<TableDrift> drift)
@@ -442,21 +491,41 @@ public sealed class CreateTableCommand
         }
     }
 
-    // The stream is compared only where the chain asks for one, and only with a description that holds a key schema, which TableSchema.Check says.
-    private List<TableDrift> Check(TableDescription found)
+    // The stream is compared only where the chain asks for one, and only with a description that holds a key schema, which TableSchema.Check says. A stream that is off is no drift: the command turns it on.
+    private List<TableDrift> Check(TableDescription found, out StreamViewType? streamToEnable)
     {
+        streamToEnable = null;
         var drift = _schema.Check(_table.Name, found);
         if (_stream is { } view && found.KeySchema.Count > 0)
         {
-            var current = found.StreamSpecification is { StreamEnabled: true } stream ? stream.StreamViewType : (StreamViewType?)null;
-            if (current != view)
+            if (found.StreamSpecification is not { StreamEnabled: true } stream)
             {
-                var has = current is { } other ? $"a stream of {other}" : "no stream";
-                drift.Add(new TableDrift(TableDriftKind.StreamDiffers, null, $"The table {_table.Name} has {has}, and the command asks for one of {view}. UpdateTable with a StreamSpecification changes it."));
+                streamToEnable = view;
+            }
+            else if (stream.StreamViewType != view)
+            {
+                drift.Add(StreamDrift(stream.StreamViewType, view));
             }
         }
 
         return drift;
+    }
+
+    // A stream of another view that another instance turned on is drift as at the first look, so FailOnDrift throws before anything waits or changes.
+    private void AddOtherView(List<TableDrift> drift, StreamViewType? other, StreamViewType view)
+    {
+        if (other is { } found)
+        {
+            drift.Add(StreamDrift(found, view));
+            ThrowOnDrift(drift);
+        }
+    }
+
+    private TableDrift StreamDrift(StreamViewType other, StreamViewType view)
+    {
+        var differs = $"The table {_table.Name} has a stream of {other}, and the command asks for one of {view}. "
+            + "A table has one stream, and another view ends it and starts one with a new ARN, which other code may read: turn it off and on again with UpdateTable when nothing reads it.";
+        return new TableDrift(TableDriftKind.StreamDiffers, null, differs);
     }
 
     // The description is null only for a response without one. Created is false for a table another process created first.

@@ -225,7 +225,8 @@ public sealed partial class FakeDynamoDb
     /// <remarks>
     /// <para>
     /// <b>What it applies.</b> The request of <see cref="CreateTableCommand.ToRequest"/>, with the checks of <see cref="CreateTable(CreateTableRequest)"/>, and then time to live. With
-    /// <see cref="CreateTableCommand.IfNotExists"/> a table of that name is kept as it is, and gets time to live only if it has none, as the command leaves a table with time to live on another attribute.
+    /// <see cref="CreateTableCommand.IfNotExists"/> a table of that name is kept, and gets time to live only if it has none, and the stream of <see cref="CreateTableCommand.Stream"/> only if it has none on,
+    /// as the command does: time to live on another attribute and a stream of another view stay.
     /// A wait and a timeout of the command have nothing to wait for. Nothing goes to <see cref="Requests"/>.
     /// </para>
     /// </remarks>
@@ -250,6 +251,11 @@ public sealed partial class FakeDynamoDb
         {
             var table = command.KeepsExistingTable && _db.Tables.TryGetValue(request.TableName, out var found) ? found : TableOperations.Create(_db, request);
             table.TimeToLiveAttribute ??= timeToLive;
+            if (request.StreamSpecification is { StreamEnabled: true } stream && table.LatestStream is not { IsEnabled: true })
+            {
+                _db.EnableStream(table, stream.StreamViewType);
+            }
+
             return Describe(table);
         });
     }

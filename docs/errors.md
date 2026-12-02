@@ -176,6 +176,7 @@ A role needs the IAM action of each operation a call sends, on the ARN of each t
 | `TransactGet()` | `dynamodb:GetItem` |
 | `CreateTable()` | `dynamodb:CreateTable` and `dynamodb:DescribeTable`. With `IfNotExists()`, an existing table takes `dynamodb:DescribeTable` alone |
 | `CreateTable().TimeToLive(...)`, or `CreateTable()` of an entity with `[TimeToLive]` | Also `dynamodb:DescribeTimeToLive`, and `dynamodb:UpdateTimeToLive` while time to live is not on yet |
+| `CreateTable().Stream(...).IfNotExists()` over a table that exists without a stream | Also `dynamodb:UpdateTable` |
 | `WaitUntilActive()`, `WaitUntilActiveAsync`, `DescribeTableAsync`, `client.DescribeTableAsync` | `dynamodb:DescribeTable` |
 | `client.UpdateTableAsync`, for an index or a stream on an existing table | `dynamodb:UpdateTable` |
 | `client.DeleteTableAsync` | `dynamodb:DeleteTable` |

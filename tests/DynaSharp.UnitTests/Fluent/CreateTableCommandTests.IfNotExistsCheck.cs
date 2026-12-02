@@ -298,27 +298,6 @@ public sealed partial class CreateTableCommandTests
     }
 
     [Test]
-    [Arguments("", "no stream")]
-    [Arguments(""","StreamSpecification":{"StreamEnabled":false}""", "no stream")]
-    [Arguments(""","StreamSpecification":{"StreamEnabled":true,"StreamViewType":"KEYS_ONLY"}""", "a stream of KeysOnly")]
-    public async Task SendAsync_StreamAndIfNotExistsOverAnotherStream_ReportsIt(string stream, string has)
-    {
-        // Arrange
-        using var handler = new StubHandler();
-        handler.Enqueue(StubResponse.Json(Described($$"""{{OrderKey}}{{stream}}""")));
-        using var client = TestClient.Create(handler);
-
-        // Act
-        var result = await client.Table("Shop", "pk", "sk").CreateTable().Stream(StreamViewType.NewAndOldImages).IfNotExists().SendAsync();
-
-        // Assert
-        await Assert.That(result.Drift.Single()).IsEqualTo(new TableDrift(
-            TableDriftKind.StreamDiffers,
-            null,
-            $"The table Shop has {has}, and the command asks for one of NewAndOldImages. UpdateTable with a StreamSpecification changes it."));
-    }
-
-    [Test]
     public async Task SendAsync_StreamAndIfNotExistsOverThatStream_ReportsNoDrift()
     {
         // Arrange
@@ -344,7 +323,7 @@ public sealed partial class CreateTableCommandTests
         var result = await client.Table<SchemaOrder>("Shop").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists().SendAsync();
 
         // Assert
-        await Assert.That(result.Drift.Count).IsEqualTo(0);
+        await Assert.That((result.Drift.Count, Operations(handler))).IsEqualTo((0, "DescribeTable"));
     }
 
     [Test]

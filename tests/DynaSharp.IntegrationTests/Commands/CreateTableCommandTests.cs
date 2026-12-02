@@ -334,19 +334,136 @@ public sealed class CreateTableCommandTests(Backend backend)
     }
 
     [Test]
-    public async Task SendAsync_StreamAndIfNotExistsOnAnExistingTable_LeavesItWithoutOne()
+    public async Task SendAsync_StreamAndIfNotExistsOnAnExistingTable_TurnsItOn()
     {
-        // Arrange
+        // Arrange (an older table, which the program now gives a stream)
         await using var sandbox = await Sandbox.StartAsync(backend);
         var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
         await sandbox.CreateTableAsync(shop, shop.CreateTable().WaitUntilActive());
 
         // Act
-        await Tables.SendAsync(shop.CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+        var result = await Tables.SendAsync(shop.CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
         var stream = (await shop.DescribeTableAsync()).StreamSpecification;
 
         // Assert
-        await Assert.That(stream?.StreamEnabled == true).IsFalse();
+        await Assert.That((stream?.StreamEnabled, stream?.StreamViewType, result.Created, result.StreamEnabled, result.Table.TableStatus, result.Table.LatestStreamArn?.Contains("/stream/", StringComparison.Ordinal)))
+            .IsEqualTo(((bool?)true, (StreamViewType?)StreamViewType.KeysOnly, false, true, TableStatus.Active, (bool?)true));
+    }
+
+    [Test]
+    public async Task SendAsync_StreamAndIfNotExistsOnAnActiveTableWithoutOne_SendsDescribeThenUpdateTable()
+    {
+        // Arrange
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        await sandbox.CreateTableAsync(shop, shop.CreateTable().WaitUntilActive());
+        using var log = new OperationLog(sandbox.Emulator);
+        using var client = new DynamoDbClient(sandbox.Emulator.CreateOptions() with { HttpHandler = log });
+
+        // Act
+        await Tables.SendAsync(client.Table(shop.Name, "pk", "sk").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+
+        // Assert (the looks after the update depend on how long the backend reads UPDATING)
+        await Assert.That(log.Operations).StartsWith("DescribeTable,UpdateTable", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task SendAsync_StreamAndIfNotExistsOverThatStream_SendsOneDescribeTable()
+    {
+        // Arrange (what a program does at every start)
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        var created = await sandbox.CreateTableAsync(shop, shop.CreateTable().Stream(StreamViewType.KeysOnly).WaitUntilActive());
+        using var log = new OperationLog(sandbox.Emulator);
+        using var client = new DynamoDbClient(sandbox.Emulator.CreateOptions() with { HttpHandler = log });
+
+        // Act
+        var result = await Tables.SendAsync(client.Table(shop.Name, "pk", "sk").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+
+        // Assert
+        await Assert.That((log.Operations, result.StreamEnabled, result.Table.LatestStreamArn)).IsEqualTo(("DescribeTable", false, created.Table.LatestStreamArn));
+    }
+
+    [Test]
+    public async Task SendAsync_StreamAndIfNotExistsOverAnotherView_ReportsItAndLeavesIt()
+    {
+        // Arrange
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        await sandbox.CreateTableAsync(shop, shop.CreateTable().Stream(StreamViewType.NewImage).WaitUntilActive());
+
+        // Act
+        var result = await Tables.SendAsync(shop.CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+        var stream = (await shop.DescribeTableAsync()).StreamSpecification;
+
+        // Assert
+        await Assert.That((result.Drift.Single().Kind, result.StreamEnabled, stream?.StreamViewType)).IsEqualTo((TableDriftKind.StreamDiffers, false, (StreamViewType?)StreamViewType.NewImage));
+    }
+
+    [Test]
+    public async Task SendAsync_StreamAndFailOnDriftOverAnotherView_ThrowsAndLeavesIt()
+    {
+        // Arrange
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        await sandbox.CreateTableAsync(shop, shop.CreateTable().Stream(StreamViewType.NewImage).WaitUntilActive());
+
+        // Act
+        var failure = await Items.FailureOfAsync<TableDriftException>(async () => await Tables.SendAsync(shop.CreateTable().Stream(StreamViewType.KeysOnly).FailOnDrift()));
+        var stream = (await shop.DescribeTableAsync()).StreamSpecification;
+
+        // Assert
+        await Assert.That((failure.Drift.Single().Kind, stream?.StreamViewType)).IsEqualTo((TableDriftKind.StreamDiffers, (StreamViewType?)StreamViewType.NewImage));
+    }
+
+    [Test]
+    public async Task SendAsync_StreamFromInstancesThatStartTogether_AllGetThrough()
+    {
+        // Arrange (several of them can find it off, and DynamoDB refuses the update of all but the first)
+        const int Instances = 6;
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        await sandbox.CreateTableAsync(shop, shop.CreateTable().WaitUntilActive());
+
+        // Act
+        var results = await Task.WhenAll(Enumerable.Range(0, Instances).Select(_ => Tables.SendAsync(shop.CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists())));
+        var stream = (await shop.DescribeTableAsync()).StreamSpecification;
+
+        // Assert
+        await Assert.That((stream?.StreamViewType, results.Any(static result => result.StreamEnabled), results.Sum(static result => result.Drift.Count)))
+            .IsEqualTo(((StreamViewType?)StreamViewType.KeysOnly, true, 0));
+    }
+
+    [Test]
+    public async Task SendAsync_StreamOnAFoundTableWithoutADeclaredIndex_FailsWithinSecondsAndLeavesItOff()
+    {
+        // Arrange (the implied wait ends the way WaitUntilActive() does over a table that lacks a declared index)
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        await sandbox.CreateTableAsync(shop, shop.CreateTable().WaitUntilActive());
+
+        // Act
+        var failure = await Items.FailureOfAsync<TableDriftException>(async () => await Tables.SendAsync(shop.CreateTable().Including<Ticket>().Stream(StreamViewType.KeysOnly).IfNotExists()));
+        var stream = (await shop.DescribeTableAsync()).StreamSpecification;
+
+        // Assert
+        await Assert.That((failure.Drift.Single().IndexName, stream?.StreamEnabled == true)).IsEqualTo(((string?)"ByDesk", false));
+    }
+
+    [Test]
+    public async Task SendAsync_StreamAndTimeToLiveOnATableThatExists_TurnsBothOn()
+    {
+        // Arrange (time to live follows the stream, once the table is active again)
+        await using var sandbox = await Sandbox.StartAsync(backend);
+        var shop = sandbox.Client.Table(Tables.UniqueName(), "pk", "sk");
+        await sandbox.CreateTableAsync(shop, shop.CreateTable().WaitUntilActive());
+
+        // Act
+        var result = await Tables.SendAsync(shop.CreateTable().Stream(StreamViewType.NewAndOldImages).TimeToLive("expires").IfNotExists());
+
+        // Assert
+        await Assert.That((result.StreamEnabled, result.TimeToLiveEnabled, (await DescribeTimeToLiveAsync(sandbox, shop))!.AttributeName, (await shop.DescribeTableAsync()).StreamSpecification?.StreamViewType))
+            .IsEqualTo((true, true, (string?)"expires", (StreamViewType?)StreamViewType.NewAndOldImages));
     }
 
     [Test]

@@ -8,6 +8,7 @@
 *REMOVED*DynaSharp.Mapping.DynamoDbKeyTemplate.Parse.get -> System.Func<DynaSharp.AttributeValue, object?[]?>?
 *REMOVED*DynaSharp.Mapping.IKey.ValueOf(string! propertyName) -> object?
 *REMOVED*static DynaSharp.Serialization.ConverterChecks.ReadValue<T, TConverter>(DynaSharp.AttributeValue value) -> object?
+DynaSharp.CreateTableResult.StreamEnabled.get -> bool
 DynaSharp.Mapping.DynamoDbKeyInput.DynamoDbKeyInput(string! propertyName, string? attributeName, System.Collections.Generic.IReadOnlyList<string!>? computedFromAttributes = null, DynaSharp.Mapping.KeyValueWriter? write = null, bool isCutOff = false) -> void
 DynaSharp.Mapping.DynamoDbKeyInput.Write.get -> DynaSharp.Mapping.KeyValueWriter?
 DynaSharp.Mapping.DynamoDbKeyTemplate.DynamoDbKeyTemplate(string! attributeName, string! text, bool isTableKey, System.Collections.Generic.IReadOnlyList<DynaSharp.Mapping.DynamoDbKeyInput!>! inputs, DynaSharp.Mapping.KeyValueWriter? write = null) -> void

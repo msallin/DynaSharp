@@ -127,11 +127,11 @@ public sealed partial class CreateTableCommandTests
     [Test]
     public async Task SendAsync_WaitOverAnIndexTheFirstLookListedAndTheNextOnesDoNot_AddsItToTheOtherDrift()
     {
-        // Arrange (the first look lacks the local index and the stream and finds the global index being created, and the next ones, from a replica that lags, lack that index)
+        // Arrange (the first look lacks the local index, has a stream of another view and finds the global index being created, and the next ones, from a replica that lags, lack that index)
         var time = new ManualTimeProvider();
         using var handler = new StubHandler();
         var creating = Gsi1.Replace("ACTIVE", "CREATING", StringComparison.Ordinal);
-        handler.Enqueue(StubResponse.Json(Described($$"""{{OrderKey}},{{OrderAttributes}},"GlobalSecondaryIndexes":[{{creating}},{{ByTracking}}]""")));
+        handler.Enqueue(StubResponse.Json(Described($$"""{{OrderKey}},{{OrderAttributes}},"GlobalSecondaryIndexes":[{{creating}},{{ByTracking}}],"StreamSpecification":{"StreamEnabled":true,"StreamViewType":"KEYS_ONLY"}""")));
         handler.DefaultResponse = StubResponse.Json(Described($$"""{{OrderKey}},{{OrderAttributes}},"GlobalSecondaryIndexes":[{{ByTracking}}]"""));
         using var client = TestClient.Create(handler, time);
 
@@ -148,14 +148,14 @@ public sealed partial class CreateTableCommandTests
     public async Task TableDriftException_OneDrift_KeepsWhatItWasGiven()
     {
         // Arrange
-        TableDrift[] drift = [new(TableDriftKind.StreamDiffers, null, "The table Shop has no stream.")];
+        TableDrift[] drift = [new(TableDriftKind.StreamDiffers, null, "The table Shop has a stream of KeysOnly.")];
 
         // Act
         var exception = new TableDriftException("Shop", drift);
 
         // Assert
         await Assert.That((exception.TableName, ReferenceEquals(exception.Drift, drift), exception.Message, exception is InvalidOperationException))
-            .IsEqualTo(("Shop", true, "The table Shop differs from what CreateTable() declares in 1 way: The table Shop has no stream.", true));
+            .IsEqualTo(("Shop", true, "The table Shop differs from what CreateTable() declares in 1 way: The table Shop has a stream of KeysOnly.", true));
     }
 
     [Test]

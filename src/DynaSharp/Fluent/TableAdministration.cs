@@ -247,6 +247,42 @@ internal static class TableAdministration
         return again.Value;
     }
 
+    /// <summary>Turns a stream on for an active table that has none enabled, as <see cref="CreateTableCommand.Stream"/> says.</summary>
+    /// <param name="table">The table.</param>
+    /// <param name="view">The view of the stream.</param>
+    /// <param name="cancellationToken">Cancels the calls.</param>
+    /// <returns>
+    /// Whether this call turned the stream on, which it did not if another instance got there first; the view the stream has instead, if another instance turned it on with another one, which this call
+    /// leaves as it is; and the description after the change, which may still read <c>UPDATING</c>.
+    /// </returns>
+    /// <exception cref="ValidationException">DynamoDB refused, and the stream was still off at the look after.</exception>
+    /// <exception cref="ResourceInUseException">DynamoDB refused because the table was being changed, and the stream was still off at the look after.</exception>
+    public static async ValueTask<StreamOutcome> EnsureStreamAsync(TableModel table, StreamViewType view, CancellationToken cancellationToken)
+    {
+        DynamoDbException refused;
+        try
+        {
+            var request = new UpdateTableRequest { TableName = table.Name, StreamSpecification = new StreamSpecification { StreamEnabled = true, StreamViewType = view } };
+            var response = await table.Core.ExecuteAsync<UpdateTableOperation, UpdateTableRequest, UpdateTableResponse>(request, cancellationToken).ConfigureAwait(false);
+            return new StreamOutcome(TurnedOn: true, OtherView: null, response.TableDescription ?? NoDescription(table));
+        }
+        catch (DynamoDbException exception) when (exception is ValidationException or ResourceInUseException)
+        {
+            // Instances of a program start together: the one that comes second finds the stream on, or the table updating for it.
+            refused = exception;
+        }
+
+        // Outside the catch: a throw after an await in one has a branch of the compiler that nothing can take.
+        var again = await DescribeAsync(table, cancellationToken).ConfigureAwait(false);
+        var stream = again.StreamSpecification;
+        if (stream is not { StreamEnabled: true })
+        {
+            ExceptionDispatchInfo.Throw(refused);
+        }
+
+        return new StreamOutcome(TurnedOn: false, OtherView: stream.StreamViewType == view ? null : stream.StreamViewType, again);
+    }
+
     // Time to live on another attribute is left alone: turning it to this one means off, an hour, and on, which DynamoDB refuses in one step anyway.
     private static async ValueTask<TimeToLiveOutcome?> LookAtTimeToLiveAsync(TableModel table, string attributeName, CancellationToken cancellationToken)
     {
@@ -330,6 +366,12 @@ internal static class TableAdministration
     /// <param name="TurnedOn">Whether its <c>UpdateTimeToLive</c> was accepted.</param>
     /// <param name="OtherAttribute">The attribute time to live is on for instead of the one asked for, or <see langword="null"/>.</param>
     public readonly record struct TimeToLiveOutcome(bool TurnedOn, string? OtherAttribute);
+
+    /// <summary>What <see cref="EnsureStreamAsync"/> found or did.</summary>
+    /// <param name="TurnedOn">Whether its <c>UpdateTable</c> was accepted.</param>
+    /// <param name="OtherView">The view the stream has instead of the one asked for, or <see langword="null"/>.</param>
+    /// <param name="Table">The description after the change.</param>
+    public readonly record struct StreamOutcome(bool TurnedOn, StreamViewType? OtherView, TableDescription Table);
 
     /// <summary>The index that holds a wait up.</summary>
     /// <param name="Name">Its name.</param>

@@ -949,6 +949,54 @@ public sealed class FakeDynamoDbTests
     }
 
     [Test]
+    public async Task CreateTable_CommandIfNotExistsOnATableWithoutAStream_KeepsTheItemsAndTurnsTheStreamOn()
+    {
+        // Arrange
+        var fake = new FakeDynamoDb();
+        fake.CreateTable("Shop", "pk", "sk");
+        fake.Put("Shop", new Item { ["pk"] = "SESSION#a", ["sk"] = "SESSION" });
+        using var client = fake.CreateClient();
+
+        // Act
+        var description = fake.CreateTable(client.Table<SchemaSession>("Shop").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+
+        // Assert
+        await Assert.That((description.StreamSpecification?.StreamViewType, description.LatestStreamArn is null, fake.Items("Shop").Count))
+            .IsEqualTo(((StreamViewType?)StreamViewType.KeysOnly, false, 1));
+    }
+
+    [Test]
+    public async Task CreateTable_CommandIfNotExistsOnATableWithAStreamOfAnotherView_LeavesIt()
+    {
+        // Arrange
+        var fake = new FakeDynamoDb();
+        using var client = fake.CreateClient();
+        var before = fake.CreateTable(client.Table("Shop", "pk", "sk").CreateTable().Stream(StreamViewType.NewImage));
+
+        // Act
+        var description = fake.CreateTable(client.Table<SchemaSession>("Shop").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+
+        // Assert
+        await Assert.That((description.StreamSpecification?.StreamViewType, description.LatestStreamArn))
+            .IsEqualTo(((StreamViewType?)StreamViewType.NewImage, before.LatestStreamArn));
+    }
+
+    [Test]
+    public async Task CreateTable_CommandIfNotExistsOnATableWithThatStream_KeepsItsArn()
+    {
+        // Arrange
+        var fake = new FakeDynamoDb();
+        using var client = fake.CreateClient();
+        var before = fake.CreateTable(client.Table("Shop", "pk", "sk").CreateTable().Stream(StreamViewType.KeysOnly));
+
+        // Act
+        var description = fake.CreateTable(client.Table<SchemaSession>("Shop").CreateTable().Stream(StreamViewType.KeysOnly).IfNotExists());
+
+        // Assert
+        await Assert.That(description.LatestStreamArn).IsEqualTo(before.LatestStreamArn);
+    }
+
+    [Test]
     public async Task CreateTable_CommandWithoutIfNotExistsOnATableThatExists_ThrowsResourceInUse()
     {
         // Arrange

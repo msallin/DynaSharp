@@ -107,7 +107,7 @@ var sent = fake.Requests.Select(request => request.Operation); // PutItem
 
 A table is `ACTIVE` with its indexes in the answer that creates it, `DeleteTable` frees the name at once, and any other table is `ResourceNotFoundException`. To create one:
 
-- `fake.CreateTable(command)` applies a `CreateTableCommand` of the code under test, unsent, at once and without a request: its keys, the indexes of every `Including`, its stream and its time to live. With `IfNotExists()` it keeps a table that exists.
+- `fake.CreateTable(command)` applies a `CreateTableCommand` of the code under test, unsent, at once and without a request: its keys, the indexes of every `Including`, its stream and its time to live. With `IfNotExists()` it keeps a table that exists and gives it the stream and the time to live it lacks, as the command does.
 - `fake.CreateTable<T>()` creates the table the entity declares, with its keys and indexes, as its `CreateTable()` would, and `fake.CreateTable<T>(name)` the same under another name.
 - `fake.CreateTable(name, "pk", "sk")` creates the table of `client.Table(name, "pk", "sk")`, without a model, whose keys are strings, such as the table of the locks of `DynaSharp.Coordination`.
 - `fake.CreateTable(request)` takes a `CreateTableRequest`, and a client of the fake can send `CreateTable().SendAsync` or a `CreateTable` of its own.

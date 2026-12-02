@@ -25,6 +25,9 @@ public enum TableDriftKind
     /// </summary>
     TimeToLiveDiffers,
 
-    /// <summary>The command asks for a stream with <see cref="CreateTableCommand.Stream"/>, and the table has none, or one of another view. A reader that needs that view fails or reads less than it expects.</summary>
+    /// <summary>
+    /// The command asks for a stream with <see cref="CreateTableCommand.Stream"/>, and the table has a stream of another view. A reader that needs that view fails or reads less than it expects. A stream that is off
+    /// is no drift: the command turns it on. Another view would end the stream and start one with a new ARN, which other code may read, so the command leaves it.
+    /// </summary>
     StreamDiffers,
 }
